@@ -74,3 +74,7 @@ Nema: ADC, DMA, SPI, I2C, watchdog, RTC, upis u flash iz programa, veza tajmer-t
 ## Pravilo za commit
 
 Jedini autor je vlasnik repoa. Claude i drugi alati ne upisuju se kao autor ni koautor. To cuva `.githooks/commit-msg`; posle kloniranja ga ukljuci sa `git config core.hooksPath .githooks`.
+
+## Licenca
+
+Kod je pod licencom [MIT](LICENSE). Tudji delovi zadrzavaju svoje: `lib-win/` je Eclipse SWT (Eclipse Public License 2.0), `lib-linux/` je ncurses ([licenca](lib-linux/LICENCA-ncurses.txt)), a programi u `test/elf/` sadrze i ST-ov HAL.
