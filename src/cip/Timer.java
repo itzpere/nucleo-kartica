@@ -16,6 +16,10 @@ final class Timer extends Device {
     private final int[] ccr = new int[4], ccrNow = new int[4], captures = new int[4];
     private final boolean[] ref = new boolean[4], in = new boolean[4];
     private final long[] high = new long[8];        // taktovi na 1: glavni izlazi, pa komplementarni
+    private final Gpio[] watcher = new Gpio[12];     // EXTI slusa pin ovog izlaza, pa se racuna svaka njegova ivica
+    private final int[] watchPin = new int[12];
+    private final boolean[] seen = new boolean[12];
+    private int watched;
     private long last;                              // takt do koga je sve izracunato
 
     Timer(Mcu mcu, int number) {
@@ -209,18 +213,32 @@ final class Timer extends Device {
     }
 
     long next() {
-        if (!runs() || (dier & 0x1F & ~sr) == 0) return NEVER;
+        int want = dier & 0x1F & ~sr;
+        for (int c = 0; watched > 0 && c < watcher.length; c++) if (watcher[c] != null) want |= 1 | 2 << (c & 3);
+        if (!runs() || want == 0) return NEVER;
         boolean d = countsDown();
         long at = u(cnt), top = u(arrNow), t = d ? at + (center() ? 0 : 1) : (at > top ? u(mask) : top) - at + (center() ? 0 : 1);
         if (t <= 0) t = 1;
-        for (int c = 0; c < channels; c++) if ((dier & ~sr & 2 << c) != 0 && select(c) == 0) {
+        for (int c = 0; c < channels; c++) if ((want & 2 << c) != 0 && select(c) == 0) {
             long x = d ? at - u(ccrNow[c]) : u(ccrNow[c]) - at;
+            if (d && watched > 0) x++;          // nadole izlaz padne tek ispod CCR-a
             if (x > 0 && x < t) t = x;
         }
         return last + t * div * (u(pscNow) + 1);
     }
 
-    void advance(long now) { sync(now); lines(); }
+    void advance(long now) { sync(now); lines(); edges(now); }
+
+    void watch(int c, Gpio g, int pin, long now) {
+        if (c >= watcher.length || watcher[c] == g) return;
+        watcher[c] = g; watchPin[c] = pin; watched = 0;
+        for (Gpio w : watcher) if (w != null) watched++;
+        if (g != null) seen[c] = level(c, now);
+        mcu.changed();
+    }
+    private void edges(long now) {
+        if (watched > 0) for (int c = 0; c < watcher.length; c++) if (watcher[c] != null) { boolean x = level(c, now); if (x != seen[c]) { seen[c] = x; mcu.exti.edge(watcher[c].port, watchPin[c], x); } }
+    }
 
     // Ulazi
     void connect(int c, boolean up) { if (c < 4) in[c] = up; }
@@ -334,6 +352,7 @@ final class Timer extends Device {
         }
         compare(was);
         lines();
+        edges(now);
     }
 
     /** UG, ili reset sa ulaza: brojac i preskaler krecu od pocetka. */

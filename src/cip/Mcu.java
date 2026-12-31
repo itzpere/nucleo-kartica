@@ -133,6 +133,7 @@ public final class Mcu implements Bus {
     // Za periferije
 
     Timer timer(int n) { return timers[n]; }
+    void changed() { next = 0; }
     /** Tajmer je poceo ili prestao da upravlja nekim pinom. */
     void pins(long now) { for (Gpio g : ports) if (g != null) g.update(now); }
     void unsupported(String what) { notes.add("Simulator ne podržava: " + what); }

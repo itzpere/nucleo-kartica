@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="sr-Latn"><head><meta charset="utf-8">
 <title>Pregled Nucleo kartice</title>
-<meta name="claude:search" content="Pregled stanja Nucleo kartice 0.3, dodatka koji simulira Nucleo ploču i ispitni shield unutar STM32CubeIDE-a. Prikazuje šta radi, primedbe po važnosti, kako je provereno i sledeće korake. Izveštaj o projektu, code review, status. Zeleni izgled štampane ploče sa tri diode kao semaforom.">
+<meta name="claude:search" content="Pregled stanja Nucleo kartice 0.4, dodatka koji simulira Nucleo ploču i ispitni shield unutar STM32CubeIDE-a. Poređenje sa pravom pločom, ocena Renode-a, šta je popravljeno, preostale primedbe i sledeći koraci. Izveštaj o projektu, code review, status. Zeleni izgled štampane ploče sa tri diode kao semaforom.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap">
 <style>
@@ -31,93 +31,97 @@ figure{margin:0}img{display:block;width:100%;height:auto;border-radius:6px}figca
 .fix b{display:block;font-size:15px;color:var(--soft);font-weight:500}
 .sub{margin:34px 0 12px;font-size:21px}.sub:first-of-type{margin-top:0}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-bottom:26px}.nums b{display:block;font:600 clamp(32px,4.4vw,50px)/1 "Barlow Semi Condensed",Barlow,sans-serif;margin-bottom:8px}.nums span{font-size:16px;line-height:1.35;display:block}
+.tw{margin-bottom:22px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 14px 12px 0;border-top:1px solid var(--line);vertical-align:top;font-weight:400}thead th{border:0;color:var(--soft);font-size:15px}tbody th{font-weight:600}
+.figs{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:28px;align-items:start}
 ol{margin:0;padding:0;list-style:none;counter-reset:n}ol li{counter-increment:n;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid #ffffff59}ol li::before{content:counter(n);font:600 30px/1 "Barlow Semi Condensed",sans-serif;color:var(--yel)}
 .end{background:var(--pcb);color:#fff}.end p{margin:0}
 @media(max-width:480px){.board{grid-template-columns:34px minmax(0,1fr)}.pins:last-child{display:none}.leds a{grid-template-columns:48px minmax(0,1fr);padding:12px}}
-@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr)}.works{columns:1}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.iss{grid-template-columns:22px minmax(0,1fr)}.fix{grid-column:2}}
+@media(max-width:760px){.figs{grid-template-columns:minmax(0,1fr)}.figs img[src='pwm.png']{max-width:420px}.hero .in{grid-template-columns:minmax(0,1fr)}.works{columns:1}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.iss{grid-template-columns:22px minmax(0,1fr)}.fix{grid-column:2}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style></head><body>
 
 <header class="band hero"><div class="in">
-<div><h1>Kartica radi na Linuxu, ali još nije spremna za deljenje</h1>
-<p>Nucleo kartica 0.3 je dobra za tvoje vežbanje: program, Debug i Live Expressions rade u CubeIDE-u bez ploče.</p>
-<p>Pre nego što je daš drugima, treba je probati na pravom Windowsu i uporediti sa pravom pločom. Danas sam našao i dve greške koje treba popraviti.</p></div>
+<div><h1>Kartica se slaže sa pravom pločom, ostaje proba na Windowsu</h1>
+<p>Nucleo kartica 0.4 je upoređena sa tvojim Nucleom. Poređenje je otkrilo greške u tajmerima, ulazima i prekidima, i one su popravljene.</p>
+<p>Renode je dobar za proveru običnih instrukcija, ali ne i za tajmere, pinove i trajanje. Za to sada služe merenja sa ploče.</p></div>
 <nav class="board" aria-label="Stanje projekta"><div class="pins"></div><div class="leds">
-<a href="#neprovereno"><i class="d" style="--c:var(--red)"></i><div><b>2 stvari neisprobane</b><span>pravi Windows i prava ploča</span></div></a>
-<a href="#popraviti"><i class="d" style="--c:var(--yel)"></i><div><b>10 slabosti</b><span>dve su greške potvrđene danas</span></div></a>
-<a href="#radi"><i class="d" style="--c:var(--grn)"></i><div><b>8 mogućnosti radi</b><span>isprobano u kopiji CubeIDE-a na Linuxu</span></div></a>
+<a href="#neprovereno"><i class="d" style="--c:var(--red)"></i><div><b>1 stvar neisprobana</b><span>pravi Windows</span></div></a>
+<a href="#slabosti"><i class="d" style="--c:var(--yel)"></i><div><b>8 slabosti</b><span>nijedna ne sprečava vežbanje</span></div></a>
+<a href="#popravljeno"><i class="d" style="--c:var(--grn)"></i><div><b>9 stvari popravljeno</b><span>od verzije 0.3</span></div></a>
 </div><div class="pins"></div></nav>
 </div></header>
 
 <main>
-<section class="band" id="radi"><div class="in"><h2>Šta danas radi</h2>
-<ul class="works" id="w"></ul>
-<figure><img src="debug.jpg" width="1182" height="640" alt="CubeIDE u Debug-u: kod levo, ploča sa upaljenom crvenom i žutom diodom u sredini, Live Expressions desno sa vrednostima uSysTime, ubroj i TIM2->CNT">
-<figcaption>Snimljeno danas. Enkoder je okrenut tri puta, <code>ubroj</code> je 4 i zato svetli crvena. Desno je pravi Live Expressions prozor iz CubeIDE-a.</figcaption></figure>
-</div></section>
-
-<section class="band alt"><div class="in"><h2>Moje primedbe, po važnosti</h2>
-<h3 class="sub" id="neprovereno">Neisprobano, a najvažnije</h3><div id="a"></div>
-<h3 class="sub" id="popraviti">Greške potvrđene danas</h3><div id="b"></div>
-<h3 class="sub">Smeta pri radu</h3><div id="c"></div>
-<h3 class="sub">Slabosti u samom projektu</h3><div id="d"></div>
-</div></section>
-
-<section class="band"><div class="in"><h2>Koliko je provereno</h2>
+<section class="band" id="ploca"><div class="in"><h2>Šta je pokazala prava ploča</h2>
 <div class="nums" id="n"></div>
-<p>Ovo pokazuje da se simulator slaže sa uputstvom za čip i sa drugim simulatorom. Ne dokazuje da se slaže sa tvojom pločom: ako oba simulatora greše na isti način, ove provere to ne vide.</p>
-<p>Poređenje sa Renode-om i brzina mereni su na verziji 0.2. Procesorski deo koda od tada nije menjan.</p>
+<div class="tw"><table><thead><tr><th>Šta se poredi sa pločom</th><th>Nucleo kartica</th><th>Renode</th></tr></thead><tbody id="t"></tbody></table></div>
+<p>Ploča je bila bez shielda. Zato su upoređeni čip i njegovi pinovi, a ne diode, SW1 i enkoder na shieldu.</p>
+<p>Program koji je bio na ploči sačuvao sam pre probe i posle vratio, bajt u bajt isti.</p>
+</div></section>
+
+<section class="band alt" id="popravljeno"><div class="in"><h2>Šta je popravljeno od 0.3</h2>
+<ul class="works" id="w"></ul>
+<div class="figs"><figure><img src="debug.jpg" width="1592" height="728" alt="CubeIDE u Debug-u: kod, kartica sa upaljenom žutom diodom i prozor Live Expressions sa promenljivom uSysTime">
+<figcaption>Debug iz foldera „Žuti čačkavi đak ćšž“. U verziji 0.3 ovde nije mogao da se otvori <code>main.c</code>.</figcaption></figure>
+<figure><img src="pwm.png" width="420" height="395" alt="Grafik PWM perioda: PA9 60 posto, PA8 25 posto na 1 kHz i PB10 10 posto na 50 Hz">
+<figcaption>Novi izbor „PWM perioda“ u grafiku, na probnom programu.</figcaption></figure></div>
+</div></section>
+
+<section class="band"><div class="in"><h2>Moje primedbe, po važnosti</h2>
+<h3 class="sub" id="neprovereno">Neisprobano, a najvažnije</h3><div id="a"></div>
+<h3 class="sub" id="slabosti">Gde se još razlikuje od ploče</h3><div id="b"></div>
+<h3 class="sub">Slabosti u radu i u projektu</h3><div id="c"></div>
 </div></section>
 
 <section class="band alt"><div class="in"><h2>Šta namerno nema</h2>
 <p>ADC, DMA, SPI, I2C, watchdog i RTC ne postoje. Program koji ih koristi dobije poruku.</p>
-<p>Tajmeri broje tačno, ali je trajanje pojedinačnih instrukcija približno. Za kašnjenja preko tajmera to ne smeta. Kašnjenje napravljeno praznom <code>for</code> petljom može na ploči da traje drugačije.</p>
 <p>Live Expressions samo prikazuje vrednosti, ne menja ih. Vidi globalne i <code>static</code> promenljive i registre, ne i obične lokalne.</p>
 </div></section>
 </main>
 
 <section class="band end"><div class="in"><h2>Kojim redom bih nastavio</h2>
 <ol>
-<li><div><h3>Popravi dve potvrđene greške</h3><p>Naša slova u putanji i zatvaranje kartice usred Debug-a. To mogu ja, bez tebe.</p></div></li>
-<li><div><h3>Probaj na Windowsu</h3><p>Treba mi tvoja pomoć: instaliraj zip, klikni oba zelena dugmeta i pošalji sliku ako nešto zapne.</p></div></li>
-<li><div><h3>Uporedi sa pravom pločom</h3><p>Oko pet minuta, 12 koraka, sa skriptom iz foldera <code>alati/provera-ploce</code>. Upisuje probni program i briše onaj koji je na ploči.</p></div></li>
-<li><div><h3>Uvedi istoriju izmena i jednu komandu za sve provere</h3><p>Pre bilo koje nove mogućnosti.</p></div></li>
-<li><div><h3>Vrati se učenju</h3><p>Alat je sada ispred gradiva. Stali smo kod PWM-a i odvojenih <code>.c</code> i <code>.h</code> fajlova. Za kolokvijum ti to sada treba više od još jedne mogućnosti u kartici.</p></div></li>
+<li><div><h3>Probaj na Windowsu</h3><p>Treba mi tvoja pomoć: instaliraj zip, klikni oba zelena dugmeta i pošalji sliku ako nešto zapne. Ako možeš, probaj i projekat u folderu sa našim slovima.</p></div></li>
+<li><div><h3>Jednom proveri i sa shieldom</h3><p>Kad ti shield bude pri ruci: diode, SW1 i enkoder na istom programu, kod nas i na ploči.</p></div></li>
+<li><div><h3>Razlomi najgušći kod</h3><p>Sada je bezbedno, jer jedna komanda za pola minuta kaže da li je nešto pokvareno.</p></div></li>
 </ol></div></section>
 
 <script>{
 const $=i=>document.getElementById(i);
 $('w').innerHTML=[
-['Pokretanje jednim klikom','Sačuva, prevede i pusti program u kartici pored koda.'],
-['Ispitni shield','Tri diode, SW1 sa poskakivanjem i enkoder, kao na ploči.'],
-['Debug','Breakpoint, korak, pauza i promenljive, i unutar prekida.'],
-['Live Expressions','Pravi prozor iz CubeIDE-a, vrednosti se menjaju dok program radi.'],
-['Objašnjenje pada','Kaže šta je pogrešno i u kom redu, a klik otvara taj red.'],
-['Upozorenja','Pogrešan takt, prekid bez funkcije, upis preko NULL, deljenje nulom.'],
-['Grafik signala','Šest signala, merenje trajanja mišem, do 10 sekundi unazad.'],
-['Instalacija i uklanjanje','Jedan zip za Windows i Linux, bez posebne Jave.']
+['Tajmeri, ulazi i prekidi','Sitne razlike u ponašanju čipa, nađene na ploči: smer enkodera, zastavice, EXTI maska i reset periferija.'],
+['Prekid sa PWM pina','EXTI sada vidi i ivice koje pravi tajmer. Ploča je izbrojala 100, mi pre popravke 0, sada 100.'],
+['Reset čuva RAM','Kao na pravom čipu. Pre je program koji pamti nešto preko reseta ulazio u krug.'],
+['Naša slova u putanji','Debug otvara fajl i hvata breakpoint i u takvom folderu.'],
+['Zatvaranje kartice','Gasi i Debug i GDB. Klik u kod i promena rasporeda ga ne prekidaju.'],
+['Live Expressions ima rok','Ako GDB ne odgovori, prozor ne čeka bez kraja, a kartica kaže šta se desilo.'],
+['PWM perioda','Grafik može da nacrta impulse, sa procentom, trajanjem i učestanošću.'],
+['Šira kartica u Debug-u','Tekst za enkoder i UART sada staje. Nema više ni lažnog upozorenja o brzini posle pauze.'],
+['Istorija i jedna komanda','Projekat je u gitu, a <code>test/sve.sh</code> za pola minuta pokrene 12 grupa provera.']
 ].map(x=>`<li><h3>${x[0]}</h3>${x[1]}</li>`).join('');
+$('t').innerHTML=[
+['Obične instrukcije i FPU','isto','isto'],
+['Retke instrukcije (STM sa bazom u spisku, USAX, USUB16)','isto','greši u 14 od 2.500 proba'],
+['Prazna petlja od 10 ms','oko 9 % sporija','oko 18 puta sporija'],
+['Tajmeri, ulazi i EXTI, nasumično','2 razlike u 750 scenarija','nije poređeno']
+].map(x=>`<tr><th>${x[0]}</th><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('');
 const iss=(id,c,l)=>$(id).innerHTML=l.map(x=>`<article class="iss"><i class="d" style="--c:var(--${c})"></i><div><h3>${x[0]}</h3><p>${x[1]}</p></div><div class="fix"><b>Šta treba</b>${x[2]}</div></article>`).join('');
 iss('a','red',[
-['Pravi Windows','Kod se prevodi i prema Windows delovima CubeIDE-a, ali ga niko nije pokrenuo na Windowsu. Tebi je to bitan uslov, pa je ovo najveća rupa.','Jedna instalacija i proba oba dugmeta na Windows računaru.'],
-['Prava ploča','Simulator je poređen sa uputstvom za čip i sa programom Renode, nikad sa tvojim Nucleom. Isto važi za poruke o greškama koje čip prećuti.','Skripta za poređenje već postoji, treba ploča i pet minuta.']]);
+['Pravi Windows','Kod se prevodi i prema Windows delovima CubeIDE-a, ali ga niko nije pokrenuo na Windowsu. U paketu postoje dve Linux biblioteke za GDB, ali se koriste samo na Linuxu. Zamena putanje sa našim slovima na Windowsu je napisana, ali neisprobana.','Jedna instalacija i proba oba dugmeta na Windows računaru.']]);
 iss('b','yel',[
-['Naša slova u putanji kvare Debug','Kad je projekat u folderu kao „Moji školski“, Debug krene, ali umesto <code>main.c</code> piše „Can\'t find a source file“. Kartica i Live Expressions i tada rade. Isprobano sa slovom „š“, a verovatno važi i za ostala. Razmak u imenu ne smeta, pa je tvoj folder u redu.','Prevesti putanju koju GDB šalje. Do tada drži projekte u putanji bez č, ć, š, đ i ž. Na Windowsu pazi i na ime korisnika.'],
-['Zatvaranje kartice usred Debug-a','Kartica se zatvori, a Debug i dalje piše „Running“, iako više nema programa. U pozadini ostaju i dva GDB procesa.','Kartica pri zatvaranju treba sama da završi Debug.']]);
+['Shield nije upoređen','Diode, taster i enkoder su u simulatoru napravljeni prema šemi. Na pravom shieldu ih nismo merili, pa ni poskakivanje kontakata.','Jedna proba kad ploča bude imala shield.'],
+['Prazna petlja traje oko 9 % duže','Tajmeri broje tačno, ali je trajanje pojedinačnih instrukcija približno. Kašnjenje praznom <code>for</code> petljom zato nije isto kao na ploči.','Ništa hitno. Za kašnjenje koristi tajmer ili HAL_Delay.'],
+['Retke razlike na samoj ivici otkucaja','Kad program upiše u tajmer tačno u trenutku otkucaja, rezultat ponekad odstupa. Jedna razlika je ostala i kod prekida koji program sam izazove preko EXTI-ja.','Zapisano kao poznato. Provera pada ako razlika bude u više od 2 % scenarija.']]);
 iss('c','yel',[
-['Dva dodatka sa skoro istim ikonicama','Stari i novi stoje jedan do drugog, sa četiri slična zelena dugmeta. Obično Debug dugme i F11 ne pokreću novu karticu. Student će kliknuti pogrešno.','Posle probe ukloniti stari dodatak i promeniti ikonice.'],
-['U Debug rasporedu je tesno','Kartica je uska, pa se tekst za enkoder i UART seče. Od naslova Live Expressions vidi se samo „L“.','Kraći tekst i širi početni raspored za Debug.'],
-['Grafik ne crta PWM impulse','Beleži jednu vrednost po milisekundi. PWM od 1 kHz se zato vidi kao ravna linija na 30 %, a ne kao impulsi.','Poseban prikaz jednog PWM perioda, korisno baš za učenje PWM-a.']]);
-iss('d','yel',[
-['Nema istorije izmena','Projekat nije u gitu. Ako nešto pokvarim, nema povratka na jučerašnju verziju.','Napraviti git repozitorijum i sačuvati 0.3 kao polaznu tačku.'],
-['Provere se pokreću ručno','Ima ih desetak, svaka sa svojom komandom, a proba u CubeIDE-u je klikanje po snimcima. Lako je jednu preskočiti. I ja sam jednu danas pokrenuo sa pogrešnim fajlom.','Jedna skripta koja pokrene sve i kaže da ili ne.'],
-['Live Expressions nema rok za odgovor','Ako GDB jednom ne odgovori, prozor čeka bez kraja. Ako servis ne krene, korisnik ne dobija nikakvo objašnjenje. Ovo sam našao u kodu, nije se desilo u probi.','Rok od nekoliko sekundi i jasna poruka.'],
-['Vezano za CubeIDE 1.2.0','Live Expressions koristi ST-ov interfejs koji u novijoj verziji može da se promeni. Ostatak bi trebalo da radi i bez njega, ali ni to nije isprobano.','Ostati na 1.2.0, jer je ta verzija na kolokvijumu.'],
-['Kod je zbijen','Oko 3.800 redova, a u nekima je po više naredbi. Brzo se piše, ali bi drugom studentu bilo teško da nastavi.','Razlomiti najgušće delove, pre svega procesor i stanje simulacije.']]);
+['U Debug rasporedu je i dalje gusto','Polje za UART je ispod, pa treba skrolovati. Od naslova Live Expressions i dalje se vidi samo „L“, jer je taj deo prozora ST-ov.','Razvuci desni deo jednom, CubeIDE to zapamti.'],
+['Klikanje po CubeIDE-u nije automatsko','Jedna komanda proverava čip, shield i vezu sa GDB-om. Dugmad, raspored i zatvaranje kartice proveravam ručno, na kopiji programa.','Prihvatljivo dok se taj deo retko menja.'],
+['Rok u Live Expressions nije izazvan','Obično čitanje radi. Slučaj kad se GDB zaista zaglavi nisam napravio u probi.','Mala proba sa namerno zaustavljenim GDB-om.'],
+['Kod je zbijen','Oko 4.000 redova, a u nekima je po više naredbi. Drugom studentu bi bilo teško da nastavi.','Razlomiti procesor i stanje simulacije.'],
+['Vezano za CubeIDE 1.2.0','Live Expressions koristi ST-ov interfejs koji u novijoj verziji može da se promeni.','Ništa, jer koristiš samo tu verziju.']]);
 $('n').innerHTML=[
-['169','ručno izračunatih provera tajmera, pinova i enkodera, sve prolaze'],
-['12.000','nasumičnih proba procesora protiv Renode-a, bez razlike'],
-['11 od 11','tipičnih grešaka u programu dobije tačnu poruku i red'],
+['10.000','nasumičnih proba instrukcija na ploči i kod nas, bez razlike'],
+['26 od 26','vrednosti izmerenih na ploči poklapa se u dozvoljenoj granici'],
+['750','nasumičnih scenarija tajmera, ulaza i prekida, 2 razlike'],
 ['oko 50×','brže od prave ploče može da računa, pa ima rezerve']
 ].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
 }</script>

@@ -17,17 +17,21 @@ import org.osgi.framework.*;
 final class Uzivo extends AbstractDsfService implements IGDBLiveDataService {
     private final File gdb, elf;
     private final int port;
+    private final java.util.function.Consumer<String> say;
+    private static final int WAIT = 4000;            // ms; duze od ovoga znaci da se GDB zaglavio
+    private final java.util.Timer clock = new java.util.Timer("Nucleo uzivo rok", true);
+    private int failures;
     private volatile Process process;
     private volatile boolean closed;
     private Writer in;
     private BufferedReader out;
     private int token;
 
-    private Uzivo(DsfSession session, File gdb, File elf, int port) { super(session); this.gdb = gdb; this.elf = elf; this.port = port; }
+    private Uzivo(DsfSession session, File gdb, File elf, int port, java.util.function.Consumer<String> say) { super(session); this.say = say; this.gdb = gdb; this.elf = elf; this.port = port; }
 
-    static void add(DsfSession session, File gdb, File elf, int port) {
+    static void add(DsfSession session, File gdb, File elf, int port, java.util.function.Consumer<String> say) {
         session.getExecutor().execute(new DsfRunnable() {
-            @Override public void run() { new Uzivo(session, gdb, elf, port).initialize(new RequestMonitor(ImmediateExecutor.getInstance(), null)); }
+            @Override public void run() { new Uzivo(session, gdb, elf, port, say).initialize(new RequestMonitor(ImmediateExecutor.getInstance(), null)); }
         });
     }
     @Override protected BundleContext getBundleContext() { return FrameworkUtil.getBundle(Uzivo.class).getBundleContext(); }
@@ -37,7 +41,7 @@ final class Uzivo extends AbstractDsfService implements IGDBLiveDataService {
         });
     }
     @Override public void shutdown(RequestMonitor rm) {
-        closed = true; Process p = process; if (p != null) p.destroy();
+        closed = true; clock.cancel(); Process p = process; if (p != null) p.destroy();
         unregister(); super.shutdown(rm);
     }
 
@@ -56,11 +60,15 @@ final class Uzivo extends AbstractDsfService implements IGDBLiveDataService {
 
     /** Prozor zove iz svoje niti i ceka odgovor. null znaci da izraz ne moze da se izracuna. */
     private synchronized MIOutput ask(String command) {
-        if (closed) return null;
+        if (closed || failures >= 3) return null;
         try {
             if (process == null) start();
-            return send(command);
-        } catch (IOException e) { if (process != null) { process.destroy(); process = null; } return null; }
+            MIOutput o = send(command); failures = 0; return o;
+        } catch (IOException e) {
+            if (process != null) { process.destroy(); process = null; }
+            if (!closed && ++failures == 3) { Debag.log(e); say.accept("Live Expressions ne odgovara. Pokreni Debug ponovo."); }
+            return null;
+        }
     }
     private void start() throws IOException {
         process = new ProcessBuilder(gdb.getPath(), "-q", "-nx", "--interpreter=mi2").redirectErrorStream(true).start();
@@ -72,6 +80,12 @@ final class Uzivo extends AbstractDsfService implements IGDBLiveDataService {
         if (send("-file-exec-and-symbols " + quote(elf.getPath().replace('\\', '/'))) == null || send("-target-select remote 127.0.0.1:" + port) == null) throw new IOException();
     }
     private MIOutput send(String command) throws IOException {
+        Process asked = process;
+        java.util.TimerTask late = new java.util.TimerTask() { @Override public void run() { asked.destroyForcibly(); } };      // readLine tada vrati null
+        try { clock.schedule(late, WAIT); } catch (IllegalStateException e) { throw new IOException(e); }
+        try { return exchange(command); } finally { late.cancel(); }
+    }
+    private MIOutput exchange(String command) throws IOException {
         String id = String.valueOf(++token), line;
         in.write(id + command + "\n"); in.flush();
         while ((line = out.readLine()) != null) {

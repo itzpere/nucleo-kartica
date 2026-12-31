@@ -59,6 +59,7 @@ final class Gpio extends Device {
     void copyInputs(Gpio old) { driven = old.driven; drive = old.drive; }
 
     void update(long now) {
+        for (int i = 0; i < 16; i++) if (timer[i] != null) timer[i].watch(channel[i], pwm(i) && mcu.exti.listens(port, i) ? this : null, i, now);
         int x = 0;
         for (int i = 0; i < 16; i++) if (compute(i)) x |= 1 << i;
         int diff = x ^ level;

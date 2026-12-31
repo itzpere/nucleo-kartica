@@ -46,6 +46,7 @@ public final class Simulacija {
     private long startReal;
     private final StringBuilder text = new StringBuilder();
     private boolean closed;
+    private String said;        // poruka iz dela koji zna za CubeIDE
 
     public Simulacija() {
         Thread t = new Thread(this::loop, "Nucleo simulator");
@@ -54,7 +55,7 @@ public final class Simulacija {
     }
 
     public synchronized void load(File file) {
-        program = file; stamp = file.lastModified(); problem = null; text.setLength(0);
+        program = file; stamp = file.lastModified(); problem = said = null; text.setLength(0);
         try {
             Shield s = new Shield();
             s.bounce = bounce;
@@ -66,6 +67,8 @@ public final class Simulacija {
         sync();
         notifyAll();
     }
+
+    public synchronized void say(String s) { said = s; }
 
     private static String show(int c) { c &= 255; return c == 10 ? "\n" : c == 13 ? "" : c < 32 || c > 126 ? "·" : String.valueOf((char) c); }
 
@@ -148,6 +151,9 @@ public final class Simulacija {
         return have;
     }
 
+    /** {ucestanost u Hz, udeo na 1} ako signalom upravlja PWM, inace null. */
+    public synchronized double[] pwm(int i) { return shield == null || i > 2 ? null : shield.mcu.pwm(SIGNAL[i][0], SIGNAL[i][1]); }
+
     /** Imena i trenutne vrednosti globalnih i static promenljivih. */
     public synchronized List<String[]> variables() {
         List<String[]> l = new ArrayList<>();
@@ -206,6 +212,7 @@ public final class Simulacija {
         s.warnings.addAll(m.notes());
         if (s.seconds > 0.3 && s.clock != 84_000_000) s.warnings.add("Takt je " + s.clock / 1000000 + " MHz umesto 84, pa su sva vremena drugačija.");
         if (uart && !sameBaud()) s.warnings.add("Brzina UART-a u programu i u terminalu nije ista.");
+        if (said != null) s.warnings.add(said);
         if (m.serialLost() > 0) s.warnings.add("Program nije primio " + m.serialLost() + " znakova (prijem nije uključen).");
         if (speed < 0.9) s.warnings.add("Računar ne stiže: simulacija ide na " + Math.round(speed * 100) + " % prave brzine.");
         return s;
@@ -216,7 +223,7 @@ public final class Simulacija {
             long mark = System.nanoTime(); double markSim = 0; Shield markOf = null;
             while (true) {
                 synchronized (this) {
-                    while (!closed && (shield == null || halted || shield.mcu.cpu.fault() != null)) { wait(); sync(); }
+                    while (!closed && (shield == null || halted || shield.mcu.cpu.fault() != null)) { wait(); sync(); markOf = null; }      // pauza se ne racuna u brzinu
                     if (closed) return;
                     double now = shield.mcu.nanos(), goal = startSim + (System.nanoTime() - startReal);
                     if (goal - now > 1e8) { sync(); goal = now + 2e7; }      // racunar je spavao ili ne stize: ne jurimo propusteno

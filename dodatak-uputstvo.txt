@@ -1,4 +1,4 @@
-NUCLEO KARTICA 0.3 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
+NUCLEO KARTICA 0.4 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
 
 Ploca NUCLEO-F401RE i ispitni shield u kartici pored koda. Ne treba ni prava ploca ni posebna Java.
 
@@ -17,6 +17,7 @@ KORISCENJE
 DEBUG
 - Dupli klik levo od broja reda stavi breakpoint. Klikni shield sa bubicom (pored zelenog shielda).
   Program stane na pocetku main. F8 = nastavi, F6 = sledeci red, F5 = udji u funkciju, Ctrl+F2 = kraj.
+  Kraj je i kad zatvoris karticu.
 - Dok program stoji, stoji i vreme: tajmeri i enkoder te cekaju.
 - Live Expressions: kartica gore desno u Debug rasporedu. Add new expression, pa upisi npr. uSysTime, TIM1->CCR1,
   TIM3->CNT, niz[3] ili taster::brojac (static promenljiva iz funkcije taster). Vrednosti se menjaju dok program radi.
@@ -28,6 +29,7 @@ POMOC PRI TRAZENJU GRESKE
 - Kad program padne, pise sta je pogresio i u kom redu. Klik na red ga otvori u editoru.
   Neke greske pravi cip precuti (upis preko NULL, deljenje nulom); ovde pise upozorenje sa znakom uzvika.
 - Grafik: diode, SW1 i enkoder kroz vreme. Mis na signal pokaze koliko traje, prevlacenje meri razmak.
+  Izbor "PWM perioda" crta dve periode PWM-a na svakoj diodi, sa procentom, trajanjem i ucestanoscu.
 - Promenljive: vrednosti globalnih i static promenljivih dok program radi.
 
 NEMA: ADC, DMA, SPI, I2C. Program koji ih koristi dobije poruku.

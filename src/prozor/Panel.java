@@ -65,11 +65,11 @@ public final class Panel extends Composite {
         showVariables.setText("Promenljive"); showVariables.setToolTipText("Vrednosti globalnih i static promenljivih dok program radi");
 
         Composite scope = new Composite(side, SWT.NONE); GridLayout sl = new GridLayout(3, false); sl.marginWidth = sl.marginHeight = 0; scope.setLayout(sl); scope.setLayoutData(hidden(wide())); scope.setVisible(false);
-        Combo span = new Combo(scope, SWT.READ_ONLY); span.setItems("200 ms", "500 ms", "1 s", "2 s", "5 s", "10 s"); span.select(3); span.setToolTipText("Koliko vremena se vidi");
+        Combo span = new Combo(scope, SWT.READ_ONLY); span.setItems("PWM perioda", "200 ms", "500 ms", "1 s", "2 s", "5 s", "10 s"); span.select(4); span.setToolTipText("Koliko vremena se vidi");
         Button freeze = new Button(scope, SWT.TOGGLE); freeze.setText("Zamrzni");
         Label hint = new Label(scope, SWT.NONE); hint.setText("prevuci da izmeriš"); hint.setLayoutData(wide());
         graph = new Grafik(scope, sim); GridData gd = new GridData(SWT.FILL, SWT.TOP, true, false, 3, 1); gd.heightHint = 210; graph.setLayoutData(gd);
-        span.addListener(SWT.Selection, e -> graph.span(new int[] {200, 500, 1000, 2000, 5000, 10000}[span.getSelectionIndex()]));
+        span.addListener(SWT.Selection, e -> graph.span(new int[] {0, 200, 500, 1000, 2000, 5000, 10000}[span.getSelectionIndex()]));
         freeze.addListener(SWT.Selection, e -> graph.freeze(freeze.getSelection()));
         showGraph.addListener(SWT.Selection, e -> show(scope, showGraph.getSelection()));
 
@@ -89,7 +89,7 @@ public final class Panel extends Composite {
         baud.addListener(SWT.Selection, e -> sim.terminal(Integer.parseInt(baud.getText())));
         out = new Text(side, SWT.MULTI | SWT.READ_ONLY | SWT.V_SCROLL | SWT.WRAP | SWT.BORDER);
         GridData big = new GridData(SWT.FILL, SWT.FILL, true, true); big.minimumHeight = 48; big.heightHint = 60; big.widthHint = 200; out.setLayoutData(big);
-        push(uart, "Obriši", "Obriši primljeni tekst", () -> out.setText(""));
+        push(uart, "✕", "Obriši primljeni tekst", () -> out.setText(""));
         Composite entry = row(side, 3); entry.setLayoutData(wide());
         Text input = new Text(entry, SWT.BORDER | SWT.SINGLE); input.setLayoutData(wide()); input.setMessage("Tekst za UART");
         Button lf = new Button(entry, SWT.CHECK); lf.setText("\\n"); lf.setToolTipText("Dodaj kraj reda. RealTerm ga sam ne dodaje.");
@@ -212,7 +212,7 @@ public final class Panel extends Composite {
         for (int i = 0; i < 4; i++) set(values[i], runs ? s.led[i] : "");
         set(values[4], runs ? "PA6 = " + (s.button ? 1 : 0) : "");
         int c = s.top == 65535 && s.count > 32767 ? s.count - 65536 : s.count;
-        set(values[5], !runs ? "" : (s.encoderOn ? "TIM3 CNT = " + s.count + (c != s.count ? " (" + c + ")" : "") + ", ARR = " + s.top : "TIM3 nije pokrenut") + "   A=" + (s.a ? 1 : 0) + " B=" + (s.b ? 1 : 0));
+        set(values[5], !runs ? "" : (s.encoderOn ? "CNT " + s.count + (c != s.count ? " (" + c + ")" : "") + " / " + s.top : "TIM3 stoji") + "  A" + (s.a ? 1 : 0) + " B" + (s.b ? 1 : 0));
         set(values[6], !runs ? "" : s.baud == 0 ? "nije podešen" : s.baud + " bps");
         set(warnings, runs ? s.warnings.isEmpty() ? "" : "⚠ " + String.join("\n⚠ ", s.warnings) : "");
     }

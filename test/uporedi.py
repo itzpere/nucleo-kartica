@@ -132,7 +132,7 @@ while len(recs) < N:
     code = code + [0x4770]; code += [0xBF00] * (10 - len(code)); assert len(code) == 10
     recs.append(struct.pack('<10H29I', *code, ap, *regs, *fvals())); codes.append(code)
 def sh(*c, **k): return subprocess.run(c, check=True, capture_output=True, text=True, **k).stdout
-o = f'{W}/okvir'; sh(T + 'gcc', '-c', HERE + '/test/okvir.S', '-o', o + '.o'); sh(T + 'ld', '-Ttext=0x08000000', o + '.o', '-o', o + '.elf'); sh(T + 'objcopy', '-O', 'binary', o + '.elf', o + '.bin')
+o = f'{W}/okvir{seed}'; sh(T + 'gcc', '-c', HERE + '/test/okvir.S', '-o', o + '.o'); sh(T + 'ld', '-Ttext=0x08000000', o + '.o', '-o', o + '.elf'); sh(T + 'objcopy', '-O', 'binary', o + '.elf', o + '.bin')
 sym = {l.split()[2]: int(l.split()[0], 16) for l in sh(T + 'nm', o + '.elf').splitlines() if len(l.split()) == 3}
 img = bytearray(open(o + '.bin', 'rb').read()); assert sym['zapisi'] == 0x08000000 + len(img)
 img += b''.join(recs); K = 400      # rezultata po delu, zbog 96 KB RAM-a

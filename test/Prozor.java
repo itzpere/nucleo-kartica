@@ -6,12 +6,13 @@ import org.eclipse.swt.widgets.*;
 import ploca.Simulacija;
 import prozor.Panel;
 
-/** Kartica u obicnom prozoru: Prozor program.elf sirina visina slika.png sekundi [obrti] [dugme...]. Dugmad se pritisnu na pocetku. */
+/** Kartica u obicnom prozoru: Prozor program.elf sirina visina slika.png sekundi [obrti] [dugme ili izbor...]. Dugmad se pritisnu na pocetku. */
 public class Prozor {
     static void press(Composite c, String text) {
         for (Control k : c.getChildren()) {
             if (k instanceof Button && ((Button) k).getText().equals(text)) { ((Button) k).setSelection(true); k.notifyListeners(SWT.Selection, new Event()); }
-            if (k instanceof Composite) press((Composite) k, text);
+            if (k instanceof Combo && ((Combo) k).indexOf(text) >= 0) { ((Combo) k).setText(text); k.notifyListeners(SWT.Selection, new Event()); }
+            else if (k instanceof Composite) press((Composite) k, text);
         }
     }
     public static void main(String[] a) {

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Pravi paket/ (p2 repozitorijum) i nucleo-kartica.zip: isti fajl za Windows i Linux.
 cd "$(dirname "$(readlink -f "$0")")" || exit
+./build.sh || exit 1
 I=${CUBEIDE:-$HOME/st/stm32cubeide_1.2.0}; T=$(mktemp -d); V=$(sed -n 's/^Bundle-Version: //p' dodatak/META-INF/MANIFEST.MF | tr -d '\r')
 mkdir -p "$T/src/plugins/b" "$T/src/features/f" && cp -r dodatak/* out/cip out/ploca out/prozor out/dodatak "$T/src/plugins/b/" && cp -r lib-linux "$T/src/plugins/b/linux"
 ( cd "$T/src/plugins" && python3 - "$V" <<'P'

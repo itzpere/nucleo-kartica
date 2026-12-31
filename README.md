@@ -1,7 +1,7 @@
 # Nucleo simulator u Javi (u izradi)
 
 Zamena za dodatak sa Renode-om: mali simulator STM32F401 unutar CubeIDE 1.2.0, za Windows i Linux.
-Stari dodatak ostaje dok ovaj ne prodje sve provere.
+Koristi se samo ovaj. Stari dodatak (`nucleo.simulator_1.1.0`) treba jos jedino zbog Renode-a u njemu: ako ga uklonis, `sve.sh` preskace poredjenje sa Renode-om.
 
 ## Pravila
 
@@ -20,13 +20,21 @@ Stari dodatak ostaje dok ovaj ne prodje sve provere.
    [x] Grafik signala i promenljive
 5. [x] Debug i breakpoint
 6. [x] Jedan paket za Windows i Linux
-   [ ] Proba na pravom Windowsu i na pravoj ploci
+7. [x] Poredjenje sa pravom plocom (Nucleo bez shielda)
+8. [ ] Proba na pravom Windowsu
 
 ## Provere
 
-Prevodjenje: `distrobox enter mehatronika-dev -- alati/simulator-java/build.sh`
+**Sve odjednom: `test/sve.sh`**, a sa pravom plocom bez shielda `NUCLEO_SN=... test/sve.sh ploca` (brise program na ploci; sacuvaj ga pre toga).
 
-Paket: `./paket.sh` pravi `nucleo-kartica.zip`, isti za Windows i Linux. `build.sh` prevodi i prema Windows SWT-u.
+Sta je pokazala prava ploca:
+- Renode je dobar sudija za obicne instrukcije. Gresi kod STM sa bazom u spisku i GE bitova (USAX, USUB16); tu smo mi isti kao ploca.
+- Renode nije dobar sudija za trajanje petlji i za periferije. Zato `Provera.java` poredi sa brojevima izmerenim na ploci, a `skripta.py` pusta nasumicne scenarije tajmera, ulaza i EXTI-ja i kod nas i na ploci.
+- Poznate razlike: prazna petlja je kod nas oko 9 % sporija; retko (ispod 1 % scenarija) razlika kad upis u tajmer padne tacno na otkucaj ili kod SWIER-a. `skripta.py` zato pada tek preko 2 %.
+
+Prevodjenje: `./build.sh` (sam udje u distrobox ako nema javac)
+
+Paket: `./paket.sh` prevede i napravi `nucleo-kartica.zip`, isti za Windows i Linux. `build.sh` prevodi i prema Windows SWT-u.
 Proba u CubeIDE-u ide na kopiji IDE-a (`cp -a --reflink`), nikad na pravom.
 
 - `test/uporedi.py <folder> <seme> <broj> [fpu]`: nasumicne instrukcije, mi protiv Renode-a. Izuzeto, jer Renode odstupa od ARM uputstva:
@@ -51,6 +59,8 @@ ST-ov proverava da li je na vezi pravi ST cip, i to ne zaobilazimo.
 `dodatak/Uzivo` daje podatke ST-ovom prozoru Live Expressions. Prozor u aktivnoj sesiji trazi javni servis `IGDBLiveDataService`, bez provere cipa.
 Servis ima svoj GDB na drugom ulazu simulatora (`readerPort`), koji samo cita. Proba: `test/uzivo.py <mh75.elf>`.
 GDB iz CubeIDE-a na novom Linuxu ne krece bez `libncurses.so.5`. Zato paket nosi `lib-linux/` (Ubuntu 22.04), a koristi ga samo ako GDB sam ne krene.
+
+Projekat u folderu sa nasim slovima: CDT ne razume takvu putanju od GDB-a, pa je `Debag.plainPath` zameni obicnim imenom (`test/putanja.py`).
 
 ## Kako je podeljeno
 

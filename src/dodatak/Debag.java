@@ -2,10 +2,13 @@ package dodatak;
 
 import java.io.*;
 import java.nio.file.*;
+import org.eclipse.cdt.debug.core.sourcelookup.MappingSourceContainer;
+import org.eclipse.cdt.debug.internal.core.sourcelookup.*;
 import org.eclipse.cdt.dsf.gdb.launching.GdbLaunch;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.*;
 import org.eclipse.debug.core.*;
+import org.eclipse.debug.core.sourcelookup.ISourceContainer;
 import org.eclipse.debug.ui.DebugUITools;
 import org.osgi.framework.*;
 
@@ -19,11 +22,11 @@ final class Debag {
     static void stop() {
         for (ILaunch l : DebugPlugin.getDefault().getLaunchManager().getLaunches()) try {
             if (l.getLaunchConfiguration() != null && l.getLaunchConfiguration().getAttribute(MARK, false) && !l.isTerminated()) l.terminate();
-        } catch (CoreException e) { }
+        } catch (CoreException e) { log(e); }
     }
 
     /** Vraca objasnjenje ako ne moze, inace null. */
-    static String start(IProject project, File elf, int port, int reader) {
+    static String start(IProject project, File elf, int port, int reader, java.util.function.Consumer<String> say) {
         try {
             File gdb = gdb();
             if (gdb == null) return "U ovom CubeIDE-u nema programa arm-none-eabi-gdb, pa Debug ne može da krene.";
@@ -48,14 +51,15 @@ final class Debag {
             w.setAttribute(J + "loadImage", false);                                 // program je vec u simulatoru
             w.setAttribute(J + "loadSymbols", true); w.setAttribute(J + "useProjBinaryForSymbols", true);
             w.setAttribute(J + "setStopAt", true); w.setAttribute(J + "stopAt", "main"); w.setAttribute(J + "setResume", true);
-            live(gdb, elf, reader);
+            plainPath(w, project, elf);
+            live(gdb, elf, reader, say);
             DebugUITools.launch(w, ILaunchManager.DEBUG_MODE);
             return null;
         } catch (CoreException | IOException e) { return "Debug nije krenuo: " + e.getMessage(); }
     }
 
     /** Prozor Live Expressions: cim nastane nasa sesija, dobije servis koji mu cita vrednosti. Bez njega Debug i dalje radi. */
-    private static void live(File gdb, File elf, int port) {
+    private static void live(File gdb, File elf, int port, java.util.function.Consumer<String> say) {
         ILaunchManager all = DebugPlugin.getDefault().getLaunchManager();
         if (pending != null) all.removeLaunchListener(pending);
         all.addLaunchListener(pending = new ILaunchesListener() {
@@ -63,13 +67,40 @@ final class Debag {
                 for (ILaunch l : ls) try {
                     if (!(l instanceof GdbLaunch) || !l.getLaunchConfiguration().getAttribute(MARK, false)) continue;
                     all.removeLaunchListener(this);
-                    Uzivo.add(((GdbLaunch) l).getSession(), gdb, elf, port);
-                } catch (CoreException | LinkageError e) { }
+                    Uzivo.add(((GdbLaunch) l).getSession(), gdb, elf, port, say);
+                } catch (CoreException e) { log(e); } catch (LinkageError e) { log(e); say.accept("Live Expressions ne radi u ovoj verziji CubeIDE-a. Debug radi, a vrednosti vidiš i pod Promenljive."); }
             }
             @Override public void launchesRemoved(ILaunch[] l) { }
             @Override public void launchesChanged(ILaunch[] l) { }
         });
     }
+
+    /**
+     * CDT ne prepoznaje nasa slova u putanji koju mu GDB javi (stignu kao \305\241). Zato GDB umesto foldera projekta vidi obicno ime,
+     * a Eclipse ga vraca u pravi folder. Prvo cd, jer GDB inace nadje fajl preko radnog foldera i zaobidje zamenu. Radi se samo kad u putanji ima takvih slova.
+     */
+    private static void plainPath(ILaunchConfigurationWorkingCopy w, IProject project, File elf) throws CoreException {
+        String real = project.getLocation().toOSString();
+        if (real.chars().allMatch(c -> c < 128)) return;
+        String plain = windows() ? "C:/nucleo-projekat" : "/nucleo-projekat";
+        // Fajl se u programu zove Debug/../Core/Src/main.c, pa prvo menjamo i to "..", inace breakpointi ne nadju fajl.
+        String sep = File.separator;
+        w.setAttribute(J + "initCommands", "cd " + (windows() ? "C:/" : "/") + "\n" + replace(elf.getParent() + sep + "..", plain) + replace(real, plain));
+        CSourceLookupDirector d = new CSourceLookupDirector();
+        d.initializeDefaults(w);
+        MappingSourceContainer map = new MappingSourceContainer("Nucleo kartica");
+        map.setIsMappingWithBackendEnabled(false);        // inace CDT posalje GDB-u obrnutu zamenu i ponisti ovu
+        map.addMapEntry(new MapEntrySourceContainer(plain, project.getLocation()));
+        ISourceContainer[] old = d.getSourceContainers(), all = java.util.Arrays.copyOf(old, old.length + 1);
+        System.arraycopy(old, 0, all, 1, old.length); all[0] = map;
+        d.setSourceContainers(all);
+        w.setAttribute(ILaunchConfiguration.ATTR_SOURCE_LOCATOR_ID, "org.eclipse.cdt.debug.core.sourceLocator");
+        w.setAttribute(ILaunchConfiguration.ATTR_SOURCE_LOCATOR_MEMENTO, d.getMemento());
+    }
+
+    private static String replace(String from, String to) { return "set substitute-path \"" + from.replace("\\", "\\\\") + "\" \"" + to + "\"\n"; }
+
+    static void log(Throwable e) { Platform.getLog(FrameworkUtil.getBundle(Debag.class)).log(new Status(IStatus.WARNING, MARK, "Nucleo kartica: " + e, e)); }
 
     /** GDB koji dolazi uz CubeIDE; ime dodatka se razlikuje na Windowsu i Linuxu. */
     private static File gdb() {

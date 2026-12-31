@@ -62,7 +62,8 @@ public final class Cpu {
         r[13] = read32(nvic.vtor) & ~3; r[14] = -1; r[15] = read32(nvic.vtor + 4) & ~1;
     }
 
-    void clear() { nvic = new Nvic(); java.util.Arrays.fill(ram, 0); }
+    /** Reset ne brise RAM: tako radi i pravi cip, samo iskljucenje ga brise. */
+    void clear() { nvic = new Nvic(); }
     boolean resetRequested() { return nvic.resetRequested; }
 
     public String fault() { return fault; }

@@ -42,6 +42,7 @@ final class Grafik extends Canvas {
     private void paint(GC g) {
         Rectangle r = getClientArea();
         g.setBackground(back); g.fillRectangle(r);
+        if (span == 0) { periods(g, r); return; }
         int h = (r.height - 16) / NAME.length, first = Simulacija.KEEP - have, w = r.width - LEFT - 4;
         double k = msPerPixel();
         g.setForeground(grid);
@@ -76,6 +77,29 @@ final class Grafik extends Canvas {
         Point p = g.textExtent(s); int x = Math.max(0, Math.min(r.width - p.x - 8, mouse + 8)), y = Math.min(r.height - p.y - 6, row * h + 2);
         g.setBackground(grid); g.fillRectangle(x, y, p.x + 8, p.y + 4); g.drawText(s, x + 4, y + 2, true);
     }
+
+    /** Dve periode PWM-a, izracunate iz tajmera. Grafik kroz vreme pamti samo prosek svake milisekunde. */
+    private void periods(GC g, Rectangle r) {
+        int h = r.height / 3, w = r.width - LEFT - 6, line = g.getFontMetrics().getHeight();
+        for (int i = 0; i < 3; i++) {
+            double[] p = sim.pwm(i);
+            int top = i * h + line + 6, base = (i + 1) * h - 6;
+            g.setForeground(colors[i]); g.setBackground(colors[i]);
+            g.drawText(NAME[i], 3, i * h + 3, true);
+            if (p == null) { g.setForeground(text); g.drawText("nije PWM", LEFT, i * h + 3, true); continue; }
+            double us = 1e6 / p[0], on = p[1];
+            for (int k = 0; k < 2; k++) {
+                int x0 = LEFT + k * w / 2, x1 = LEFT + (int) ((k + on) * w / 2), x2 = LEFT + (k + 1) * w / 2;
+                if (x1 > x0) g.fillRectangle(x0, top, x1 - x0, 2);
+                if (x2 > x1) g.fillRectangle(x1, base, x2 - x1, 2);
+                if (on > 0 && on < 1) { g.fillRectangle(x0, top, 2, base - top + 2); g.fillRectangle(x1, top, 2, base - top + 2); }
+            }
+            g.setForeground(text);
+            g.drawText(Math.round(on * 100) + " %, " + time(us * on) + " od " + time(us) + ", " + (p[0] >= 1000 ? number(p[0] / 1000) + " kHz" : number(p[0]) + " Hz"), LEFT, i * h + 3, true);
+        }
+    }
+    private static String time(double us) { return us >= 1000 ? number(us / 1000) + " ms" : number(us) + " µs"; }
+    private static String number(double x) { return String.valueOf(Math.round(x * 100) / 100.0).replaceAll("\\.0$", "").replace('.', ','); }
 
     /** Koliko dugo je signal isti oko ovog trenutka: "1 traje 500 ms". */
     private String measure(int i, int at, int first) {

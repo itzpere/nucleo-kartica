@@ -53,7 +53,7 @@ public final class Pokreni extends AbstractHandler {
             if (debug) PlatformUI.getWorkbench().showPerspective("org.eclipse.debug.ui.DebugPerspective", window);
             Kartica view = (Kartica) window.getActivePage().showView(Kartica.ID);
             view.run(elf);
-            String problem = debug ? Debag.start(project, elf, view.debugPort(), view.readerPort()) : null;
+            String problem = debug ? Debag.start(project, elf, view.debugPort(), view.readerPort(), view::say) : null;
             if (problem != null) tell(window, problem);
         } catch (CoreException | java.io.IOException e) { tell(window, "Nije uspelo: " + e.getMessage()); }
     }
