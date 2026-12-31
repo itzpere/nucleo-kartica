@@ -97,9 +97,11 @@ final class Crtez extends Canvas {
         if (s.isEmpty()) return;
         double w = width * scale, h = height * scale;
         gc.setFont(big[2]);
-        String[] both = s.contains(", ") || gc.textExtent(s, SWT.DRAW_TRANSPARENT).x <= w ? s.split(", ", 2) : s.split(" ", 2);      // "nije podesen" u dva reda
+        boolean digit = Character.isDigit(s.charAt(s.length() - 1));       // "izlaz 0": cifra je vazna, ne sme u sitni red
+        String[] both = s.contains(", ") || digit || gc.textExtent(s, SWT.DRAW_TRANSPARENT).x <= w ? s.split(", ", 2) : s.split(" ", 2);      // "nije podesen" u dva reda
         if (both.length > 1 && value(gc, both, y, x, w, h)) return;
-        value(gc, new String[] {s.split(", ", 2)[0]}, y, x, w, h);        // nema mesta za sitni red; ako ne staje ni ovo, ne crta se
+        String main = s.split(", ", 2)[0];        // nema mesta za sitni red
+        if (!value(gc, new String[] {main}, y, x, w, h)) value(gc, new String[] {main.substring(main.lastIndexOf(' ') + 1)}, y, x, w, h);
     }
     private boolean value(GC gc, String[] t, int y, int x, double w, double h) {
         for (int i = 0; i < 4; i++) {
