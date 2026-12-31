@@ -12,7 +12,7 @@ public class Prozor {
         for (Control k : c.getChildren()) {
             if (k instanceof Button && ((Button) k).getText().equals(text)) { ((Button) k).setSelection(true); k.notifyListeners(SWT.Selection, new Event()); }
             if (k instanceof Combo && ((Combo) k).indexOf(text) >= 0) { ((Combo) k).setText(text); k.notifyListeners(SWT.Selection, new Event()); }
-            if (k instanceof org.eclipse.swt.custom.CTabFolder) for (org.eclipse.swt.custom.CTabItem t : ((org.eclipse.swt.custom.CTabFolder) k).getItems()) if (t.getText().equals(text)) ((org.eclipse.swt.custom.CTabFolder) k).setSelection(t);
+            if (k instanceof org.eclipse.swt.custom.CTabFolder) for (org.eclipse.swt.custom.CTabItem t : ((org.eclipse.swt.custom.CTabFolder) k).getItems()) if (t.getText().equals(text)) { ((org.eclipse.swt.custom.CTabFolder) k).setSelection(t); k.notifyListeners(SWT.Selection, new Event()); }
             if (k instanceof Composite) press((Composite) k, text);
         }
     }

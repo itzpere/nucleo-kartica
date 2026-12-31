@@ -14,6 +14,7 @@ final class Grafik extends Canvas {
     private final Simulacija sim;
     private final Color[] colors = new Color[NAME.length];
     private final Color back, grid, text;
+    private final Font[] fonts = new Font[4];       // sve manja slova, za nisku karticu
     private final float[][] data = new float[Simulacija.SIGNALS][Simulacija.KEEP];
     private int span = 2000, have, mouse = -1, row = -1, from = -1;
     private boolean frozen;
@@ -23,7 +24,9 @@ final class Grafik extends Canvas {
         this.sim = sim;
         for (int i = 0; i < colors.length; i++) colors[i] = new Color(getDisplay(), COLOR[i][0], COLOR[i][1], COLOR[i][2]);
         back = new Color(getDisplay(), 24, 27, 31); grid = new Color(getDisplay(), 52, 58, 66); text = new Color(getDisplay(), 190, 198, 208);
-        addListener(SWT.Dispose, e -> { for (Color c : colors) c.dispose(); back.dispose(); grid.dispose(); text.dispose(); });
+        FontData f = getFont().getFontData()[0];
+        for (int i = 0; i < 4; i++) fonts[i] = new Font(getDisplay(), f.getName(), Math.max(5, f.getHeight() - 2 * i), SWT.NORMAL);
+        addListener(SWT.Dispose, e -> { for (Font x : fonts) x.dispose(); for (Color c : colors) c.dispose(); back.dispose(); grid.dispose(); text.dispose(); });
         addListener(SWT.Paint, e -> paint(e.gc));
         addListener(SWT.MouseMove, e -> { mouse = e.x; row = Math.max(0, e.y / Math.max(1, (getClientArea().height - 16) / NAME.length)); redraw(); });
         addListener(SWT.MouseExit, e -> { mouse = -1; redraw(); });
@@ -45,6 +48,7 @@ final class Grafik extends Canvas {
         if (span == 0) { periods(g, r); return; }
         int h = (r.height - 16) / NAME.length, first = Simulacija.KEEP - have, w = r.width - LEFT - 4;
         double k = msPerPixel();
+        for (Font f : fonts) { g.setFont(f); if (g.getFontMetrics().getHeight() <= h + 3) break; }
         g.setForeground(grid);
         int step = span / 5;
         for (int t = 0; t <= span; t += step) { int x = LEFT + (int) (t / k); g.drawLine(x, 0, x, r.height - 16); }
@@ -80,6 +84,7 @@ final class Grafik extends Canvas {
 
     /** Dve periode PWM-a, izracunate iz tajmera. Grafik kroz vreme pamti samo prosek svake milisekunde. */
     private void periods(GC g, Rectangle r) {
+        for (Font f : fonts) { g.setFont(f); if (g.getFontMetrics().getHeight() <= r.height / 6) break; }
         int h = r.height / 3, w = r.width - LEFT - 6, line = g.getFontMetrics().getHeight();
         for (int i = 0; i < 3; i++) {
             double[] p = sim.pwm(i);

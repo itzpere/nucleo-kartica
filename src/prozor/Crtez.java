@@ -88,26 +88,31 @@ final class Crtez extends Canvas {
         button(gc, NUC, 475, blue ? 0x16398a : 0x2f63d0);
         button(gc, NUC, 762, black ? 0x000000 : 0x2a2a2a);
         gc.setTransform(null);
-        for (int i = 0; i < 3; i++) write(gc, info[i], 822, LEDS[i][0], 285, 108);
-        write(gc, info[4], 138, 495, 430, 62); write(gc, info[5], 138, 398, 430, 108);
+        for (int i = 0; i < 3; i++) write(gc, info[i], 822, LEDS[i][0], 288, 112);
+        write(gc, info[4], 138, 500, 430, 75); write(gc, info[5], 138, 396, 430, 115);
     }
 
     /** Vrednost u pikselima, sistemskim slovima, da se cita i kad je ploca mala: levo od y, na sredini oko x. */
     private void write(GC gc, String s, int y, int x, int width, int height) {
         if (s.isEmpty()) return;
-        String[] t = s.split(", ", 2);
         double w = width * scale, h = height * scale;
-        gc.setFont(big[2]); if (t.length == 1 && gc.textExtent(s, SWT.DRAW_TRANSPARENT).x > w) t = s.split(" ", 2);      // "nije podesen" u dva reda
+        gc.setFont(big[2]);
+        String[] both = s.contains(", ") || gc.textExtent(s, SWT.DRAW_TRANSPARENT).x <= w ? s.split(", ", 2) : s.split(" ", 2);      // "nije podesen" u dva reda
+        if (both.length > 1 && value(gc, both, y, x, w, h)) return;
+        value(gc, new String[] {s.split(", ", 2)[0]}, y, x, w, h);        // nema mesta za sitni red; ako ne staje ni ovo, ne crta se
+    }
+    private boolean value(GC gc, String[] t, int y, int x, double w, double h) {
         for (int i = 0; i < 4; i++) {
             gc.setFont(big[i]); Point a = gc.textExtent(t[0], SWT.DRAW_TRANSPARENT);
             gc.setFont(small[i]); Point b = t.length > 1 ? gc.textExtent(t[1], SWT.DRAW_TRANSPARENT) : new Point(0, 0);
             int gap = t.length > 1 ? 4 : 0;      // slova imaju prazno gore i dole, pa redovi mogu blize
-            if (i < 3 && (Math.max(a.x, b.x) > w || a.y + b.y - gap > h * 1.15)) continue;
+            if (Math.max(a.x, b.x) > w || a.y + b.y - gap > h * 1.25) continue;
             int left = (int) (ox + (y + 6) * scale), top = (int) (oy + (TOP - x) * scale - (a.y + b.y - gap) / 2.0);
             line(gc, 0xffffff, 1); gc.setFont(big[i]); gc.drawText(t[0], left, top, SWT.DRAW_TRANSPARENT);
             if (t.length > 1) { line(gc, 0xd3ebdf, 1); gc.setFont(small[i]); gc.drawText(t[1], left, top + a.y - gap, SWT.DRAW_TRANSPARENT); }
-            return;
+            return true;
         }
+        return false;
     }
 
     private static double glow(double d) { return Math.pow(d, 0.45); }      // oko vidi 10 % ispune mnogo jace od 10 %

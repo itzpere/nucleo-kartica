@@ -75,7 +75,7 @@ public final class Panel extends Composite {
         for (String t : new String[] {"Promenljiva", "Vrednost", "Fajl"}) { TableColumn c = new TableColumn(variables, SWT.LEFT); c.setText(t); }
         variables.addListener(SWT.Resize, e -> { int w = variables.getClientArea().width; for (int i = 0; i < 3; i++) variables.getColumn(i).setWidth(w * new int[] {45, 30, 25}[i] / 100); });
         tabs.setSelection(0);
-        tabs.addListener(SWT.Selection, e -> { if (tabs.getSelectionIndex() == 0) tabs.getItem(0).setText("UART"); });
+        tabs.addListener(SWT.Selection, e -> { if (tabs.getSelectionIndex() == 0) tabs.getItem(0).setText("UART"); arrange(); });        // grafiku treba vise visine
 
         mouse();
         addListener(SWT.Resize, e -> arrange());
@@ -156,7 +156,7 @@ public final class Panel extends Composite {
         ((GridData) status.getLayoutData()).horizontalSpan = ((GridData) warnings.getLayoutData()).horizontalSpan = two ? 2 : 1;
         int head = status.computeSize(r.width - 12, SWT.DEFAULT).y + (warnings.getVisible() ? warnings.computeSize(r.width - 12, SWT.DEFAULT).y + 5 : 0);
         GridData b = two ? new GridData(SWT.FILL, SWT.FILL, true, true) : new GridData(SWT.FILL, SWT.TOP, true, false);
-        if (!two) b.heightHint = Math.max(90, Math.min(Crtez.height(r.width - 12), r.height - head - 210));
+        if (!two) b.heightHint = Math.max(90, Math.min(Crtez.height(r.width - 12), r.height - head - (tabs.getSelectionIndex() == 1 ? 245 : 210)));
         b.widthHint = 100;
         board.setLayoutData(b);
         GridData s = new GridData(SWT.FILL, SWT.FILL, !two, true); s.widthHint = two ? SIDE : 100; side.setLayoutData(s);
