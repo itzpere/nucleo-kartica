@@ -1,4 +1,4 @@
-NUCLEO KARTICA 0.5 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
+NUCLEO KARTICA 0.6 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
 
 Ploca NUCLEO-F401RE i ispitni shield u kartici pored koda. Ne treba ni prava ploca ni posebna Java.
 
@@ -14,7 +14,7 @@ KORISCENJE
 - Tockic misa nad plocom okrece enkoder, klik na enkoder je SW1. Rade i strelice i razmak kad kliknes plocu.
 - Vrednosti pisu na ploci, pored dioda i enkodera. Klik na diodu ili vrednost: sta u podesavanju nije u redu.
 - Ispod ploce su tabovi UART, Grafik i Promenljive. Tacka pored "UART" znaci da je stigao novi tekst.
-- Dugme sa zupcanikom: poskakivanje tastera, brzina UART-a i "Zasto ne radi?".
+- Dugme sa zupcanikom: poskakivanje tastera, brzina UART-a i "Zasto ne radi?". Izbor se pamti.
 - Posle starije verzije, raspored se osvezi sa Window > Perspective > Reset Perspective
   (jednom u obicnom i jednom u Debug rasporedu).
 
@@ -23,10 +23,10 @@ DEBUG
   Program stane na pocetku main. F8 = nastavi, F6 = sledeci red, F5 = udji u funkciju, Ctrl+F2 = kraj.
   Kraj je i kad zatvoris karticu.
 - Dok program stoji, stoji i vreme: tajmeri i enkoder te cekaju.
-- Live Expressions: kartica gore desno u Debug rasporedu. Add new expression, pa upisi npr. uSysTime, TIM1->CCR1,
+- Live Expressions: kartica ispod Nucleo kartice u Debug rasporedu. Add new expression, pa upisi npr. uSysTime, TIM1->CCR1,
   TIM3->CNT, niz[3] ili taster::brojac (static promenljiva iz funkcije taster). Vrednosti se menjaju dok program radi.
   To je pravi prozor iz CubeIDE-a, isti kao sa plocom. Vidi globalne i static promenljive i registre, ne i obicne lokalne.
-- Posle izmene koda klikni ponovo shield sa bubicom; cekic tokom Debug-a ne ucitava novu verziju.
+- Posle izmene koda klikni ponovo shield sa bubicom; cekic tokom Debug-a ne ucitava novu verziju (kartica to i napise).
 - Ne pokrecu ga obicno dugme Debug ni F11: oni traze pravu plocu (ili stari dodatak).
 
 POMOC PRI TRAZENJU GRESKE

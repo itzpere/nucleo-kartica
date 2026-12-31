@@ -26,6 +26,13 @@ public class Ploca {
         is("ucita novu verziju", sim.reloadIfBuilt(), true); is("samo jednom", sim.reloadIfBuilt(), false);
         ms(200); sim.send("HAL"); ms(200); y = sim.read(null); is("UART vraca slova + 1", y.text, "IBM");
         sim.terminal(9600); ms(300); sim.send("HAL"); ms(200); y = sim.read(null); is("pogresna brzina nije IBM", y.text.contains("IBM"), false); is("i upozori", y.warnings.toString().contains("nije ista"), true); is("takt upozorenje", y.warnings.toString().contains("16 MHz"), true);
+        try (java.net.Socket c = new java.net.Socket("127.0.0.1", sim.debugPort())) {
+            c.setTcpNoDelay(true);      // Debug ne menja program sam, ali kaze da je zastareo
+            ms(200); is("debug bez upozorenja", sim.read(null).warnings.toString().contains("stara verzija"), false);
+            f.setLastModified(System.currentTimeMillis() - 2000); is("debug ne menja program", sim.reloadIfBuilt(), false);
+            is("debug upozori", sim.read(null).warnings.toString().contains("stara verzija"), true);
+        }
+        ms(200);
         Files.write(f.toPath(), new byte[100]); sim.load(f); is("los fajl", sim.read(null).problem, f.getName() + " nije program za STM32.");
         f.delete(); sim.load(f); is("nema fajla", sim.read(null).problem.startsWith("Nema fajla"), true); is("zasto bez programa", sim.why(0).size(), 0);
         sim.close(); System.out.println(bad == 0 ? "ploca dobro" : "ploca: " + bad + " lose");

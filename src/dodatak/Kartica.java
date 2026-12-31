@@ -26,7 +26,10 @@ public final class Kartica extends ViewPart {
         @Override public void partClosed(IWorkbenchPartReference p) { }
         @Override public void partOpened(IWorkbenchPartReference p) { }
         @Override public void partInputChanged(IWorkbenchPartReference p) { }
-        @Override public void partVisible(IWorkbenchPartReference p) { if (ID.equals(p.getId())) shown = p.getPage().getPerspective(); }
+        @Override public void partVisible(IWorkbenchPartReference p) {
+            if (ID.equals(p.getId())) shown = p.getPage().getPerspective();
+            else if ("Live Expressions".equals(p.getTitle())) { org.eclipse.swt.widgets.Shell s = p.getPage().getWorkbenchWindow().getShell(); s.getDisplay().asyncExec(() -> { if (!s.isDisposed()) columns(s); }); }
+        }
         @Override public void partHidden(IWorkbenchPartReference p) { check(p); }
         @Override public void partDeactivated(IWorkbenchPartReference p) { check(p); }      // jedino ovo stigne kad je otvorena i u drugom rasporedu
         private void check(IWorkbenchPartReference p) {
@@ -37,9 +40,22 @@ public final class Kartica extends ViewPart {
         }
     };
 
-    @Override public void createPartControl(Composite parent) { sim = new Simulacija(); panel = new Panel(parent, sim); panel.open = this::open; getSite().getPage().addPartListener(closing); }
+    @Override public void createPartControl(Composite parent) { sim = new Simulacija(); org.eclipse.core.runtime.preferences.IEclipsePreferences p = org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode(ID); panel = new Panel(parent, sim, p.get("podesavanja", ""), x -> { p.put("podesavanja", x); try { p.flush(); } catch (org.osgi.service.prefs.BackingStoreException e) { Debag.log(e); } }); panel.open = this::open; getSite().getPage().addPartListener(closing); }
     @Override public void setFocus() { panel.setFocus(); }
     @Override public void dispose() { getSite().getPage().removePartListener(closing); Debag.stop(); if (sim != null) sim.close(); super.dispose(); }
+
+    /** U uzanom prozoru Live Expressions kolona Value ostane van ekrana, a ona je najvaznija. Suzi kolone da stanu sve tri. */
+    private static void columns(Composite in) {
+        for (org.eclipse.swt.widgets.Control c : in.getChildren()) {
+            if (c instanceof org.eclipse.swt.widgets.Tree && c.isVisible()) {
+                org.eclipse.swt.widgets.TreeColumn[] t = ((org.eclipse.swt.widgets.Tree) c).getColumns();
+                if (t.length < 3 || !t[0].getText().equals("Expression") || !t[1].getText().equals("Type") || !t[2].getText().equals("Value")) continue;
+                int w = ((org.eclipse.swt.widgets.Tree) c).getClientArea().width, sum = 0;
+                for (org.eclipse.swt.widgets.TreeColumn x : t) sum += x.getWidth();
+                if (w > 150 && sum > w) for (int i = 0; i < t.length; i++) t[i].setWidth(i > 2 ? 0 : w * new int[] {45, 20, 35}[i] / 100);
+            } else if (c instanceof Composite) columns((Composite) c);
+        }
+    }
 
     void run(File elf) { this.elf = elf; sim.load(elf); }
     void say(String s) { sim.say(s); }

@@ -11,6 +11,7 @@ j periferije Periferije $RANDOM
 j preskakanje Isto $E/mh75-2023.elf $E/Test1.elf $E/test2.elf $E/test3.elf
 j prekidi Prekidi $E/zab.elf
 j ploca Ploca $E/mh75-2023.elf $E/zab.elf
+j lom Lom $E/mh75-2023.elf $RANDOM
 j izmereno Provera $E/provera.elf ../provera-ploce/ploca-bez-shielda.txt
 run greske sh -c "python3 test/greske.py '$W' && python3 test/pauza.py '$W/greska0.elf'"
 run uzivo python3 test/uzivo.py $E/mh75-2023.elf

@@ -44,6 +44,7 @@ final class Crtez extends Canvas {
         if (changed) redraw();
     }
     /** Tekst za svaku diodu, SW1 i enkoder; deo posle prvog ", " ide sitnije, u drugi red. */
+    boolean buttonShown = true;        // da li je stanje SW1 stalo na plocu
     void info(String[] x) { if (!java.util.Arrays.equals(x, info)) { info = x.clone(); redraw(); } }
     static int height(int width) { return width * H / W; }
     void turn(int n) { angle += n; redraw(); }
@@ -89,19 +90,19 @@ final class Crtez extends Canvas {
         button(gc, NUC, 762, black ? 0x000000 : 0x2a2a2a);
         gc.setTransform(null);
         for (int i = 0; i < 3; i++) write(gc, info[i], 822, LEDS[i][0], 288, 112);
-        write(gc, info[4], 138, 500, 430, 75); write(gc, info[5], 138, 396, 430, 115);
+        buttonShown = write(gc, info[4], 138, 500, 430, 88); write(gc, info[5], 138, 396, 430, 115);
     }
 
     /** Vrednost u pikselima, sistemskim slovima, da se cita i kad je ploca mala: levo od y, na sredini oko x. */
-    private void write(GC gc, String s, int y, int x, int width, int height) {
-        if (s.isEmpty()) return;
+    private boolean write(GC gc, String s, int y, int x, int width, int height) {
+        if (s.isEmpty()) return true;
         double w = width * scale, h = height * scale;
         gc.setFont(big[2]);
         boolean digit = Character.isDigit(s.charAt(s.length() - 1));       // "izlaz 0": cifra je vazna, ne sme u sitni red
         String[] both = s.contains(", ") || digit || gc.textExtent(s, SWT.DRAW_TRANSPARENT).x <= w ? s.split(", ", 2) : s.split(" ", 2);      // "nije podesen" u dva reda
-        if (both.length > 1 && value(gc, both, y, x, w, h)) return;
+        if (both.length > 1 && value(gc, both, y, x, w, h)) return true;
         String main = s.split(", ", 2)[0];        // nema mesta za sitni red
-        if (!value(gc, new String[] {main}, y, x, w, h)) value(gc, new String[] {main.substring(main.lastIndexOf(' ') + 1)}, y, x, w, h);
+        return value(gc, new String[] {main}, y, x, w, h) || value(gc, new String[] {main.substring(main.lastIndexOf(' ') + 1)}, y, x, w, h);
     }
     private boolean value(GC gc, String[] t, int y, int x, double w, double h) {
         for (int i = 0; i < 4; i++) {

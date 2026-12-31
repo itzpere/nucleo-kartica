@@ -25,6 +25,6 @@ public final class Elf {
                 any |= flash;
             }
             if (!any) throw new IOException(file.getName() + " je prazan.");
-        } catch (IndexOutOfBoundsException | BufferUnderflowException e) { throw new IOException(file.getName() + " nije ceo. Prevedi ga ponovo."); }
+        } catch (RuntimeException e) { throw new IOException(file.getName() + " nije ceo. Prevedi ga ponovo."); }
     }
 }

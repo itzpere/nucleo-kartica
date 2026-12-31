@@ -33,9 +33,16 @@ public final class Panel extends Composite {
     private int down = Crtez.NONE, over = Crtez.NONE, frames;
     private double wheel;
 
-    public Panel(Composite parent, Simulacija sim) {
+    /** Poskakivanje, brzina UART-a i otvoren tab: pamte se izmedju pokretanja CubeIDE-a. */
+    private final int[] keep = {1, 4, 0};
+    private final java.util.function.Consumer<String> save;
+
+    public Panel(Composite parent, Simulacija sim) { this(parent, sim, "", x -> { }); }
+    public Panel(Composite parent, Simulacija sim, String saved, java.util.function.Consumer<String> save) {
         super(parent, SWT.NONE);
-        this.sim = sim;
+        this.sim = sim; this.save = save;
+        if (saved.matches("[0-2],[0-4],[0-2]")) for (int i = 0; i < 3; i++) keep[i] = saved.charAt(2 * i) - '0';
+        sim.bounce(keep[0]); sim.terminal(BAUD[keep[1]]);
         GridLayout g = new GridLayout(1, false);
         g.marginWidth = g.marginHeight = 6;
         setLayout(g);
@@ -74,8 +81,8 @@ public final class Panel extends Composite {
         variables.setHeaderVisible(true); variables.setLinesVisible(true);
         for (String t : new String[] {"Promenljiva", "Vrednost", "Fajl"}) { TableColumn c = new TableColumn(variables, SWT.LEFT); c.setText(t); }
         variables.addListener(SWT.Resize, e -> { int w = variables.getClientArea().width; for (int i = 0; i < 3; i++) variables.getColumn(i).setWidth(w * new int[] {45, 30, 25}[i] / 100); });
-        tabs.setSelection(0);
-        tabs.addListener(SWT.Selection, e -> { if (tabs.getSelectionIndex() == 0) tabs.getItem(0).setText("UART"); arrange(); });        // grafiku treba vise visine
+        tabs.setSelection(keep[2]);
+        tabs.addListener(SWT.Selection, e -> { if (tabs.getSelectionIndex() == 0) tabs.getItem(0).setText("UART"); keep(2, tabs.getSelectionIndex()); arrange(); });        // grafiku treba vise visine
 
         mouse();
         addListener(SWT.Resize, e -> arrange());
@@ -83,17 +90,20 @@ public final class Panel extends Composite {
         tick();
     }
 
+    private void keep(int what, int value) { keep[what] = value; save.accept(keep[0] + "," + keep[1] + "," + keep[2]); }
+
+    private Button sw;
     private void buttons(Composite row) {
         row.setLayoutData(wide());
         push(row, "◀", "Enkoder jedan zub ulevo (strelica ili točkić miša)", () -> turn(-1));
-        Button sw = push(row, "SW1", "Taster SW1 (PA6), drži pritisnuto (ili razmak)", () -> { });
+        sw = push(row, "SW1", "Taster SW1 (PA6), drži pritisnuto (ili razmak)", () -> { });
         sw.addListener(SWT.MouseDown, e -> press(true)); sw.addListener(SWT.MouseUp, e -> press(false));
         push(row, "▶", "Enkoder jedan zub udesno (strelica ili točkić miša)", () -> turn(1));
         push(row, "RESET", "Crni taster na Nucleo ploči", () -> sim.reset()).setLayoutData(new GridData(SWT.RIGHT, SWT.CENTER, true, false));
         Menu m = new Menu(this);
-        choice(m, "Kontakti tastera i enkodera", BOUNCE, 1, sim::bounce);
+        choice(m, "Kontakti tastera i enkodera", BOUNCE, keep[0], i -> { sim.bounce(i); keep(0, i); });
         String[] bauds = new String[BAUD.length]; for (int i = 0; i < BAUD.length; i++) bauds[i] = String.valueOf(BAUD[i]);
-        choice(m, "Brzina UART terminala", bauds, 4, i -> sim.terminal(BAUD[i]));
+        choice(m, "Brzina UART terminala", bauds, keep[1], i -> { sim.terminal(BAUD[i]); keep(1, i); });
         Menu help = sub(m, "Zašto ne radi?");
         for (int i = 0; i < NAMES.length; i++) { int what = i; MenuItem x = new MenuItem(help, SWT.PUSH); x.setText(NAMES[i]); x.addListener(SWT.Selection, e -> why(what)); }
         Button gear = push(row, "⚙", "Podešavanja: poskakivanje, brzina UART-a, zašto ne radi", () -> { });
@@ -200,7 +210,7 @@ public final class Panel extends Composite {
         if (frames++ % 15 == 0) sim.reloadIfBuilt();
         Simulacija.Stanje s = sim.read(last);
         last = s;
-        if (!s.text.isEmpty()) { if (out.getCharCount() > 20000) out.setText(""); out.append(s.text); if (tabs.getSelectionIndex() != 0) tabs.getItem(0).setText("UART •"); }
+        if (!s.text.isEmpty()) { if (out.getCharCount() > 40000) { String old = out.getText(); out.setText(old.substring(old.indexOf('\n', old.length() - 20000) + 1)); } out.append(s.text); if (tabs.getSelectionIndex() != 0) tabs.getItem(0).setText("UART •"); }
         if (!isVisible()) return;
         board.light(s.light);
         if (frames % 3 != 0) return;        // tekst deset puta u sekundi
@@ -224,6 +234,8 @@ public final class Panel extends Composite {
             t[5] = (s.encoderOn ? "CNT " + s.count + (c != s.count ? " (" + c + ")" : "") : "TIM3 stoji") + ", " + (s.encoderOn ? "ARR " + s.top + "  " : "") + "A=" + (s.a ? 1 : 0) + " B=" + (s.b ? 1 : 0);
         }
         board.info(t);
+        String b = board.buttonShown || t[4].isEmpty() ? "SW1" : t[4];        // na maloj ploci stanje pise na dugmetu
+        if (!sw.getText().equals(b)) { sw.setText(b); sw.getParent().layout(); }
         String speed = !runs ? "" : s.baud == 0 ? "nije podešen" : s.baud + " bps";
         if (!uart.getText().equals(speed)) uart.setText(speed);
     }

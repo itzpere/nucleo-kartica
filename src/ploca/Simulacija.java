@@ -46,6 +46,7 @@ public final class Simulacija {
     private long startReal;
     private final StringBuilder text = new StringBuilder();
     private boolean closed;
+    private boolean newer;      // preveden je ponovo, a Debug i dalje drzi staru verziju
     private String said;        // poruka iz dela koji zna za CubeIDE
 
     public Simulacija() {
@@ -55,7 +56,7 @@ public final class Simulacija {
     }
 
     public synchronized void load(File file) {
-        program = file; stamp = file.lastModified(); problem = said = null; text.setLength(0);
+        program = file; stamp = file.lastModified(); problem = said = null; newer = false; text.setLength(0);
         try {
             Shield s = new Shield();
             s.bounce = bounce;
@@ -74,8 +75,9 @@ public final class Simulacija {
 
     /** Ponovo ucita program ako ga je IDE u medjuvremenu preveo. Vraca true ako jeste. */
     public synchronized boolean reloadIfBuilt() {
-        if (program == null || debugging) return false;
+        if (program == null) return false;
         long t = program.lastModified();
+        if (debugging) { newer = t != 0 && t != stamp; return false; }
         if (t == 0 || t == stamp || System.currentTimeMillis() - t < 700) return false;      // jos se pise
         load(program);
         return true;
@@ -213,13 +215,22 @@ public final class Simulacija {
         if (s.seconds > 0.3 && s.clock != 84_000_000) s.warnings.add("Takt je " + s.clock / 1000000 + " MHz umesto 84, pa su sva vremena drugačija.");
         if (uart && !sameBaud()) s.warnings.add("Brzina UART-a u programu i u terminalu nije ista.");
         if (said != null) s.warnings.add(said);
+        if (debugging && newer) s.warnings.add("Program je u međuvremenu ponovo preveden, a ovde radi stara verzija. Klikni ponovo Debug u kartici.");
         if (m.serialLost() > 0) s.warnings.add("Program nije primio " + m.serialLost() + " znakova (prijem nije uključen).");
         if (speed < 0.9) s.warnings.add("Računar ne stiže: simulacija ide na " + Math.round(speed * 100) + " % prave brzine.");
         return s;
     }
 
+    /** Greska u samom simulatoru zaustavi samo taj program: sledece pokretanje opet radi. */
     private void loop() {
-        try {
+        while (true) try { work(); return; }
+        catch (InterruptedException e) { return; }
+        catch (RuntimeException | StackOverflowError e) {
+            StackTraceElement[] t = e.getStackTrace();
+            synchronized (this) { shield = null; problem = "Greška u simulatoru, ne u tvom programu: " + e + (t.length > 0 ? " (" + t[0] + ")" : "") + ". Pokreni program ponovo."; }
+        }
+    }
+    private void work() throws InterruptedException {
             long mark = System.nanoTime(); double markSim = 0; Shield markOf = null;
             while (true) {
                 synchronized (this) {
@@ -234,7 +245,5 @@ public final class Simulacija {
                 }
                 Thread.sleep(4);
             }
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        catch (RuntimeException e) { synchronized (this) { shield = null; problem = "Greška u simulatoru: " + e; } }
     }
 }
