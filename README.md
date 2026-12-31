@@ -1,80 +1,112 @@
-# Nucleo simulator u Javi (u izradi)
+# Nucleo kartica
 
-Zamena za dodatak sa Renode-om: mali simulator STM32F401 unutar CubeIDE 1.2.0, za Windows i Linux.
-Koristi se samo ovaj. Stari dodatak (`nucleo.simulator_1.1.0`) treba jos jedino zbog Renode-a u njemu: ako ga uklonis, `sve.sh` preskace poredjenje sa Renode-om.
+**Vežbaj STM32 zadatke i kad nemaš ploču kod sebe.**
 
-## Pravila
+Dodatak za STM32CubeIDE koji pored koda prikazuje Nucleo F401RE sa ispitnim shieldom: tri diode, taster i enkoder. Pokreće tvoj prevedeni program, isti onaj koji bi išao na pravu ploču, bez ijedne izmene u kodu.
 
-- **Windows je uslov, ne dodatak.** Samo Java 8 i ono sto CubeIDE vec nosi. Bez skripti, native biblioteka, pregledaca i spoljnih programa u radu. `lib-win/` sadrzi SWT iz Windows CubeIDE-a, da se kartica prevede i prema njemu.
-- **Cip ne zna za CubeIDE.** `src/cip` nema Eclipse, niti, ni pravo vreme: dobija broj taktova i izvrsava ih.
-- Mreza samo na `127.0.0.1` (GDB), da Windows Firewall ne pita nista.
-- `Cpu.inner` mora ispod 8000 bajtova bajtkoda, inace ga Java ne prevodi u masinski kod.
+[![Preuzmi](https://img.shields.io/github/v/release/itzpere/nucleo-kartica?label=preuzmi&color=0b7a4b)](https://github.com/itzpere/nucleo-kartica/releases/latest)
+[![Licenca: MIT](https://img.shields.io/badge/licenca-MIT-blue)](LICENSE)
+![CubeIDE 1.2.0](https://img.shields.io/badge/STM32CubeIDE-1.2.0-03234b)
 
-## Koraci
+![Program radi u Debug-u: levo kod, desno ploča i vrednosti promenljivih](slike/debug.png)
 
-1. [x] Procesor bez FPU i brzina
-2. [x] FPU i prekidi uporedjeni sa Renode-om
-   [x] Pad programa: poruka studentu sta je pogresio i u kom redu
-3. [x] Tajmeri, pinovi, enkoder, UART; preskakanje praznog cekanja; `Test1`, `test2`, `test3`
-4. [x] Kartica sa shieldom (USB gore)
-   [x] Grafik signala i promenljive
-5. [x] Debug i breakpoint
-6. [x] Jedan paket za Windows i Linux
-7. [x] Poredjenje sa pravom plocom (Nucleo bez shielda)
-8. [ ] Proba na pravom Windowsu
+## Šta dobijaš
 
-## Provere
+- **Ploča pored koda.** Klikneš zeleni shield i program radi. Taster i enkoder pokrećeš mišem ili tastaturom.
+- **Pravi Debug.** Breakpoint, korak po korak i Live Expressions, u istim prozorima kao sa pravom pločom.
+- **Objašnjenje kad ne radi.** Klik na diodu pokaže šta nije podešeno, a pad programa kaže razlog i red u kodu.
+- **Grafik signala.** Vidiš PWM periodu, trajanje i učestanost, bez osciloskopa.
+- **Ništa dodatno.** Jedan zip, bez posebne Jave, naloga i interneta.
 
-**Sve odjednom: `test/sve.sh`**, a sa pravom plocom bez shielda `NUCLEO_SN=... test/sve.sh ploca` (brise program na ploci; sacuvaj ga pre toga).
+## Instalacija
 
-Sta je pokazala prava ploca:
-- Renode je dobar sudija za obicne instrukcije. Gresi kod STM sa bazom u spisku i GE bitova (USAX, USUB16); tu smo mi isti kao ploca.
-- Renode nije dobar sudija za trajanje petlji i za periferije. Zato `Provera.java` poredi sa brojevima izmerenim na ploci, a `skripta.py` pusta nasumicne scenarije tajmera, ulaza i EXTI-ja i kod nas i na ploci.
-- Poznate razlike: prazna petlja je kod nas oko 9 % sporija; retko (ispod 1 % scenarija) razlika kad upis u tajmer padne tacno na otkucaj ili kod SWIER-a. `skripta.py` zato pada tek preko 2 %.
+1. Preuzmi `nucleo-kartica.zip` iz [poslednjeg izdanja](https://github.com/itzpere/nucleo-kartica/releases/latest). Ne raspakuj ga.
+2. U CubeIDE-u otvori **Help > Install New Software > Add > Archive** i izaberi zip.
+3. Štikliraj **Nucleo kartica**, pa **Next, Next, Finish**. Na pitanje o nepotpisanom sadržaju izaberi **Install anyway**, pa **Restart Now**.
 
-Prevodjenje: `./build.sh` (sam udje u distrobox ako nema javac)
+Isti zip je za Linux i Windows. Na Windowsu još nije isprobano, pa javi ako nešto zapne.
 
-Paket: `./paket.sh` prevede i napravi `nucleo-kartica.zip`, isti za Windows i Linux. `build.sh` prevodi i prema Windows SWT-u.
-Proba u CubeIDE-u ide na kopiji IDE-a (`cp -a --reflink`), nikad na pravom.
+Zatim otvori `main.c` i klikni **zeleni shield** u traci sa alatkama. Za Debug klikni **shield sa bubicom**.
 
-- `test/uporedi.py <folder> <seme> <broj> [fpu]`: nasumicne instrukcije, mi protiv Renode-a. Izuzeto, jer Renode odstupa od ARM uputstva:
-  STM sa bazom u spisku, UHADD8/UHSUB8, GE bitovi posle ASX, SAX i USUB16. Od FPSCR porede se samo N, Z, C i V.
-- `test/prekid.c` (+ `prekid.ld`): float u glavnom programu, SysTick-u i dva ugnjezdena prekida; `Slika.java` izbaci RAM, isti kao u Renode-u.
-- FPU ne podrzava: flush-to-zero, default-NaN, drugacije zaokruzivanje pri racunanju, zbirne zastavice gresaka. HAL ih ne ukljucuje.
-- `test/projekti.py <folder> <elf>...`: isti klikovi u nas i u stari simulator, poredi LED diode, enkoder i promenljive svake ms.
-- `test/Isto.java`: preskakanje cekanja ne menja nista, u takt.
-- `test/Periferije.java [seme]`: brojevi iz RM0368 izracunati rucno, pa 20.000 nasumicnih scenarija (cesto pitan = retko pitan tajmer).
-- `test/Prekidi.java` + `zaboravljeno.c`: neobrisana zastavica, UART prekid, softverski reset.
-- `test/Ploca.java mh75.elf zaboravljeno.elf`: taster, enkoder i poskakivanje, UART, ponovno ucitavanje, losi fajlovi.
-- `test/Prozor.java`: cela kartica u obicnom prozoru, snimi sliku.
-- `test/Brzina.java`: koliko puta brze od ploce; sa `-Dsve=1` bez preskakanja.
+| Na ploči | Mišem | Tastaturom (prvo klikni ploču) |
+|---|---|---|
+| Okreni enkoder | točkić iznad ploče, ili ◀ ▶ | strelice |
+| Pritisni SW1 | klik na enkoder, ili dugme SW1 | razmak |
+| Zašto dioda ne radi? | klik na diodu | |
 
-- `test/greske.py <folder>`: 11 tipicnih gresaka iz `greske.c`, poruka i red moraju da se poklope.
-- `test/debager.py <elf> <gdb skript> [sekundi]`: pravi ARM GDB na nasem serveru. `test/pauza.py <greska0.elf>`: pauza i nagli prekid veze.
+## Kako pomaže u učenju
 
-## Debug
+### Zašto dioda ne svetli?
 
-`ploca/Gdb` je GDB server na 127.0.0.1 i slucajnom portu. `dodatak/Debag` pokrece obican CDT-ov "GDB Hardware Debugging", ne ST-ov Debug:
-ST-ov proverava da li je na vezi pravi ST cip, i to ne zaobilazimo.
-`dodatak/Uzivo` daje podatke ST-ovom prozoru Live Expressions. Prozor u aktivnoj sesiji trazi javni servis `IGDBLiveDataService`, bez provere cipa.
-Servis ima svoj GDB na drugom ulazu simulatora (`readerPort`), koji samo cita. Proba: `test/uzivo.py <mh75.elf>`.
-GDB iz CubeIDE-a na novom Linuxu ne krece bez `libncurses.so.5`. Zato paket nosi `lib-linux/` (Ubuntu 22.04), a koristi ga samo ako GDB sam ne krene.
+Klikni je. Kartica redom proveri takt, podešavanje pina i ono što program trenutno radi, pa označi odakle da kreneš.
 
-Projekat u folderu sa nasim slovima: CDT ne razume takvu putanju od GDB-a, pa je `Debag.plainPath` zameni obicnim imenom (`test/putanja.py`).
+![Prozor sa proverama za zelenu diodu](slike/zasto.png)
 
-## Kako je podeljeno
+### Program se srušio
 
-`cip` je cip, `ploca` je shield i pravo vreme (nit), `prozor` je SWT crtez, `dodatak` je veza sa CubeIDE-om. Svaki sloj zna samo za one pre sebe.
+Umesto da samo stane, kartica napiše šta se desilo i u kom redu. Klik na taj red otvara ga u editoru.
 
-`Mcu` je jedina klasa za spolja: `load`, `reset`, `run(nanosekunde)`, `drive(pin)`, `highTime(pin)` za jacinu LED, `send`/`serial`, `notes()`.
-Unutra: `Cpu`, `Nvic`, `Fpu`, `Rcc`, `Gpio`, `Exti`, `Timer`, `Usart`. Periferija bez takta u RCC-u ne radi i upise poruku u `notes()`.
+<img src="slike/greska.png" width="440" alt="Poruka da program upisuje van niza, sa imenom funkcije i brojem reda">
 
-Nema: ADC, DMA, SPI, I2C, watchdog, RTC, upis u flash iz programa, veza tajmer-tajmer, ETR. Program koji ih koristi dobija poruku.
+### Da li je PWM dobro podešen?
 
-## Pravilo za commit
+Tab **Grafik** pokazuje dve periode na svakoj diodi, sa procentom i učestanošću. Ovde usput i upozorava da je takt ostao na 16 MHz.
 
-Jedini autor je vlasnik repoa. Claude i drugi alati ne upisuju se kao autor ni koautor. To cuva `.githooks/commit-msg`; posle kloniranja ga ukljuci sa `git config core.hooksPath .githooks`.
+<img src="slike/pwm.png" width="440" alt="Grafik PWM signala za tri diode">
+
+### Koliko je sada promenljiva?
+
+Tab **Promenljive** prikazuje globalne i static promenljive dok program radi, i bez Debug-a.
+
+<img src="slike/promenljive.png" width="440" alt="Tabela promenljivih sa vrednostima">
+
+## Šta radi, a šta ne
+
+| Radi | Ne radi |
+|---|---|
+| GPIO i spoljni prekidi (EXTI) | ADC |
+| Tajmeri, prekidi tajmera, PWM, enkoder | DMA |
+| UART, sa terminalom u kartici | SPI i I2C |
+| Takt (RCC), SysTick, FPU | Upis u flash iz programa |
+| Poskakivanje tastera, za vežbanje debounce-a | Druge ploče osim F401RE |
+
+Ako program koristi ADC, DMA, SPI ili I2C, kartica to i napiše.
+
+## Koliko se slaže sa pravom pločom
+
+- **Čip je poređen sa pravim Nucleo F401RE.** Svih 26 izmerenih vrednosti se poklapa, a isti nasumični scenariji tajmera, ulaza i prekida puštani su i na ploči i u kartici.
+- **Poznate razlike:** prazna petlja je oko 9 % sporija nego na ploči. U manje od 1 % nasumičnih scenarija razlikuje se trenutak nekog događaja.
+- **Još nije isprobano:** Windows, iako je pravljena i za njega, i poređenje sa pravim shieldom.
+
+## Kako radi
+
+```mermaid
+flowchart LR
+    A[main.c] -->|CubeIDE prevede| B[program .elf]
+    B --> C[Simulator čipa F401]
+    C <-->|pinovi| D[Shield: diode, SW1, enkoder]
+    D <--> E[Kartica pored koda]
+    C <-->|GDB| F[Debug i Live Expressions]
+```
+
+Simulator izvršava iste mašinske instrukcije kao čip. Zato rade HAL i kod koji CubeMX napravi, a ne samo posebno pripremljeni primeri.
+
+## Česta pitanja
+
+**Da li moram da menjam projekat?** Ne. Isti projekat posle ide na pravu ploču.
+
+**Zašto ne radi obično dugme Debug?** Ono traži pravu ploču. Za karticu koristi shield sa bubicom.
+
+**Kako da je uklonim?** **Help > About > Installation Details > Nucleo kartica > Uninstall**.
+
+## Greške i predlozi
+
+Otvori [Issue](https://github.com/itzpere/nucleo-kartica/issues) i napiši šta je trebalo da se desi, a šta se desilo. Najviše pomaže kad dodaš sliku kartice i `.elf` iz foldera `Debug`.
+
+Ako hoćeš da menjaš kod, kreni od [RAZVOJ.md](RAZVOJ.md).
 
 ## Licenca
 
-Kod je pod licencom [MIT](LICENSE). Tudji delovi zadrzavaju svoje: `lib-win/` je Eclipse SWT (Eclipse Public License 1.0), `lib-linux/` je ncurses ([licenca](lib-linux/LICENCA-ncurses.txt)), a programi u `test/elf/` sadrze i ST-ov HAL (BSD 3-Clause).
+[MIT](LICENSE). Tuđi delovi zadržavaju svoje licence: `lib-win/` je Eclipse SWT (Eclipse Public License 1.0), `lib-linux/` je ncurses ([licenca](lib-linux/LICENCA-ncurses.txt)), a programi u `test/elf/` sadrže i ST-ov HAL (BSD 3-Clause).
+
+Projekat nije povezan sa kompanijom STMicroelectronics.
