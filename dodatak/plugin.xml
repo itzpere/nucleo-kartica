@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <extension point="org.eclipse.ui.views">
+      <view id="nucleo.kartica" name="Nucleo" class="dodatak.Kartica" icon="icons/shield.png" category="org.eclipse.debug.ui" allowMultiple="false"/>
+   </extension>
+   <extension point="org.eclipse.ui.perspectiveExtensions">
+      <perspectiveExtension targetID="*">
+         <view id="nucleo.kartica" relative="org.eclipse.ui.editorss" relationship="right" ratio="0.62" visible="false"/>
+      </perspectiveExtension>
+   </extension>
+   <extension point="org.eclipse.ui.commands">
+      <command id="nucleo.kartica.pokreni" name="Pokreni u Nucleo kartici" defaultHandler="dodatak.Pokreni"/>
+      <command id="nucleo.kartica.debug" name="Debug u Nucleo kartici" defaultHandler="dodatak.Pokreni"/>
+   </extension>
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution allPopups="false" locationURI="toolbar:org.eclipse.ui.main.toolbar?after=additions">
+         <toolbar id="nucleo.kartica.toolbar">
+            <command commandId="nucleo.kartica.pokreni" icon="icons/shield.png" style="push" tooltip="Nucleo kartica: prevedi i pokreni otvoreni projekat pored koda"/>
+            <command commandId="nucleo.kartica.debug" icon="icons/debug.png" style="push" tooltip="Nucleo kartica: Debug sa breakpointima, bez ploče"/>
+         </toolbar>
+      </menuContribution>
+      <menuContribution allPopups="false" locationURI="toolbar:nucleo.kartica">
+         <command commandId="nucleo.kartica.pokreni" icon="platform:/plugin/org.eclipse.debug.ui/icons/full/elcl16/resume_co.png" style="push" tooltip="Prevedi i pokreni otvoreni projekat"/>
+         <command commandId="nucleo.kartica.debug" icon="platform:/plugin/org.eclipse.debug.ui/icons/full/etool16/debug_exc.png" style="push" tooltip="Debug sa breakpointima, bez ploče"/>
+      </menuContribution>
+   </extension>
+</plugin>

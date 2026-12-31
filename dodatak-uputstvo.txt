@@ -1,0 +1,36 @@
+NUCLEO KARTICA 0.3 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
+
+Ploca NUCLEO-F401RE i ispitni shield u kartici pored koda. Ne treba ni prava ploca ni posebna Java.
+
+INSTALACIJA
+1. Help > Install New Software > Add > Archive, izaberi ovaj zip (ne raspakuj ga).
+2. Stikliraj "Nucleo kartica", pa Next, Next, Finish. Na pitanje o nepotpisanom sadrzaju: Install anyway.
+3. Restart Now.
+
+KORISCENJE
+- Otvori main.c, pa klikni zeleni shield u traci sa alatkama (ili zeleno dugme na vrhu kartice "Nucleo").
+  Program se sacuva, prevede i krene. Ako ima greske, ne pokrece se.
+- Posle toga je dovoljan i cekic: kartica sama ucita novu verziju.
+- Tockic misa nad plocom okrece enkoder, klik na enkoder je SW1. Rade i strelice i razmak kad kliknes plocu.
+- Klik na diodu ili plavi natpis: sta u podesavanju nije u redu.
+
+DEBUG
+- Dupli klik levo od broja reda stavi breakpoint. Klikni shield sa bubicom (pored zelenog shielda).
+  Program stane na pocetku main. F8 = nastavi, F6 = sledeci red, F5 = udji u funkciju, Ctrl+F2 = kraj.
+- Dok program stoji, stoji i vreme: tajmeri i enkoder te cekaju.
+- Live Expressions: kartica gore desno u Debug rasporedu. Add new expression, pa upisi npr. uSysTime, TIM1->CCR1,
+  TIM3->CNT, niz[3] ili taster::brojac (static promenljiva iz funkcije taster). Vrednosti se menjaju dok program radi.
+  To je pravi prozor iz CubeIDE-a, isti kao sa plocom. Vidi globalne i static promenljive i registre, ne i obicne lokalne.
+- Posle izmene koda klikni ponovo shield sa bubicom; cekic tokom Debug-a ne ucitava novu verziju.
+- Ne pokrecu ga obicno dugme Debug ni F11: oni traze pravu plocu (ili stari dodatak).
+
+POMOC PRI TRAZENJU GRESKE
+- Kad program padne, pise sta je pogresio i u kom redu. Klik na red ga otvori u editoru.
+  Neke greske pravi cip precuti (upis preko NULL, deljenje nulom); ovde pise upozorenje sa znakom uzvika.
+- Grafik: diode, SW1 i enkoder kroz vreme. Mis na signal pokaze koliko traje, prevlacenje meri razmak.
+- Promenljive: vrednosti globalnih i static promenljivih dok program radi.
+
+NEMA: ADC, DMA, SPI, I2C. Program koji ih koristi dobije poruku.
+Simulator nije prava ploca. Pre kolokvijuma probaj zadatak i na njoj.
+
+UKLANJANJE: Help > About > Installation Details > Nucleo kartica > Uninstall.

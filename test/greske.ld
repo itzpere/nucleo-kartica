@@ -1,0 +1,1 @@
+SECTIONS { .v 0x08000000 : { *(.v) } .text : { *(.text*) *(.rodata*) } _l = .; .data 0x20000000 : AT(_l) { _d = .; *(.data*) *(.bss*) *(COMMON) . = ALIGN(4); _e = .; } /DISCARD/ : { *(.ARM*) *(.comment) *(.note*) } }
