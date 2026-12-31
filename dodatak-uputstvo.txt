@@ -1,4 +1,4 @@
-NUCLEO KARTICA 0.4 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
+NUCLEO KARTICA 0.5 (STM32CubeIDE 1.2.0, Windows i Linux, isti fajl)
 
 Ploca NUCLEO-F401RE i ispitni shield u kartici pored koda. Ne treba ni prava ploca ni posebna Java.
 
@@ -12,7 +12,11 @@ KORISCENJE
   Program se sacuva, prevede i krene. Ako ima greske, ne pokrece se.
 - Posle toga je dovoljan i cekic: kartica sama ucita novu verziju.
 - Tockic misa nad plocom okrece enkoder, klik na enkoder je SW1. Rade i strelice i razmak kad kliknes plocu.
-- Klik na diodu ili plavi natpis: sta u podesavanju nije u redu.
+- Vrednosti pisu na ploci, pored dioda i enkodera. Klik na diodu ili vrednost: sta u podesavanju nije u redu.
+- Ispod ploce su tabovi UART, Grafik i Promenljive. Tacka pored "UART" znaci da je stigao novi tekst.
+- Dugme sa zupcanikom: poskakivanje tastera, brzina UART-a i "Zasto ne radi?".
+- Posle starije verzije, raspored se osvezi sa Window > Perspective > Reset Perspective
+  (jednom u obicnom i jednom u Debug rasporedu).
 
 DEBUG
 - Dupli klik levo od broja reda stavi breakpoint. Klikni shield sa bubicom (pored zelenog shielda).

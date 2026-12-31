@@ -5,11 +5,11 @@
       <view id="nucleo.kartica" name="Nucleo" class="dodatak.Kartica" icon="icons/shield.png" category="org.eclipse.debug.ui" allowMultiple="false"/>
    </extension>
    <extension point="org.eclipse.ui.perspectiveExtensions">
-      <perspectiveExtension targetID="*">
+      <perspectiveExtension targetID="org.eclipse.cdt.ui.CPerspective">
          <view id="nucleo.kartica" relative="org.eclipse.ui.editorss" relationship="right" ratio="0.62" visible="false"/>
       </perspectiveExtension>
       <perspectiveExtension targetID="org.eclipse.debug.ui.DebugPerspective">
-         <view id="nucleo.kartica" relative="org.eclipse.ui.editorss" relationship="right" ratio="0.5" visible="false"/>
+         <view id="nucleo.kartica" relative="org.eclipse.debug.ui.VariableView" relationship="top" ratio="0.68" visible="false"/>
       </perspectiveExtension>
    </extension>
    <extension point="org.eclipse.ui.commands">
