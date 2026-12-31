@@ -77,4 +77,4 @@ Jedini autor je vlasnik repoa. Claude i drugi alati ne upisuju se kao autor ni k
 
 ## Licenca
 
-Kod je pod licencom [MIT](LICENSE). Tudji delovi zadrzavaju svoje: `lib-win/` je Eclipse SWT (Eclipse Public License 2.0), `lib-linux/` je ncurses ([licenca](lib-linux/LICENCA-ncurses.txt)), a programi u `test/elf/` sadrze i ST-ov HAL.
+Kod je pod licencom [MIT](LICENSE). Tudji delovi zadrzavaju svoje: `lib-win/` je Eclipse SWT (Eclipse Public License 1.0), `lib-linux/` je ncurses ([licenca](lib-linux/LICENCA-ncurses.txt)), a programi u `test/elf/` sadrze i ST-ov HAL (BSD 3-Clause).
