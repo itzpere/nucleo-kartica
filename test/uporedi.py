@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Nasumicne instrukcije: nas procesor protiv Renode-a. Upotreba: uporedi.py <radni folder> <seme> <broj> [fpu]"""
-import glob, os, random, struct, subprocess, sys, time
+"""Nasumicne instrukcije: nas procesor protiv Renode-a, a sa "ploca" i protiv prave Nucleo ploce (brise program na njoj).
+Upotreba: uporedi.py <radni folder> <seme> <broj> [fpu] [ploca] [sve]; "sve" ukljucuje i ono sto Renode racuna pogresno"""
+import glob, os, random, struct, subprocess, sys
 W, seed, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IDE = os.path.expanduser('~/st/stm32cubeide_1.2.0/plugins/')
 GCC = glob.glob(IDE + '*gnu-tools-for-stm32.7*linux64*/tools/bin/arm-none-eabi-')or glob.glob(IDE + '*gnu-tools-for-stm32.7*linux64*/tools/bin/')
 T = GCC[0] + '' if GCC[0].endswith('-') else GCC[0] + 'arm-none-eabi-'
-R = random.Random(seed); MEM = 0x20300000
+R = random.Random(seed); MEM = 0x20014000; BOARD, ALL = 'ploca' in sys.argv, 'sve' in sys.argv
 lo, any_ = (lambda: R.randrange(8)), (lambda: R.randrange(12))
 def val(): return R.choice([R.getrandbits(32), R.randrange(256), 0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, R.getrandbits(32), R.getrandbits(16), -R.randrange(1, 300) & 0xFFFFFFFF])
 regs = []
@@ -28,7 +29,7 @@ def n16():
     if k == 12:
         b = lo(); regs[b] = MEM + 4 * R.randrange(8); l = R.randrange(1, 256)
         load = R.randrange(2)
-        if not load: l = l & ~(1 << b) or 1 << (b ^ 1)       # STM sa bazom u spisku: Renode tu odstupa od ARM uputstva
+        if not load and not ALL: l = l & ~(1 << b) or 1 << (b ^ 1)       # STM sa bazom u spisku: Renode tu odstupa od ARM uputstva
         return [0xC000 | load << 11 | b << 8 | l]
     if k == 13: return [0xA800 | lo() << 8 | R.randrange(256)]
     return [0xB000 | R.randrange(2) << 8 | R.randrange(1, 2) << 7 | 0] if False else [0x4200 | R.choice([0, 2, 3]) << 6 | R.randrange(64)]
@@ -57,8 +58,8 @@ def n32():
     if k == 12: return [0xFA00 | R.randrange(6) << 4 | R.choice([15, n]), 0xF080 | d << 8 | R.randrange(4) << 4 | m]
     if k == 13:
         f, g = R.choice([0, 1, 2, 4, 5, 6]), R.choice([0, 1, 2, 4, 5, 6])
-        if g == 6 and f in (0, 4): f += 1            # UHADD8 i UHSUB8: Renode gresi (0xDC >> 1 mu je 0xEE)
-        return [0xFA80 | f << 4 | n, 0xF000 | d << 8 | g << 4 | m] + ([0xFAA0 | any_(), 0xF080 | any_() << 8 | any_()] if g in (0, 4) and (f in (0, 4) or f == 1 or f == 5 and g == 0) and not it else [])     # GE posle ASX, SAX i USUB16 Renode racuna pogresno
+        if g == 6 and f in (0, 4) and not ALL: f += 1            # UHADD8 i UHSUB8: Renode gresi (0xDC >> 1 mu je 0xEE)
+        return [0xFA80 | f << 4 | n, 0xF000 | d << 8 | g << 4 | m] + ([0xFAA0 | any_(), 0xF080 | any_() << 8 | any_()] if g in (0, 4) and (ALL or f in (0, 4) or f == 1 or f == 5 and g == 0) and not it else [])     # GE posle ASX, SAX i USUB16 Renode racuna pogresno
     if k == 14:
         f = R.choice([0, 1, 2, 3, 5]); return [[0xFA90, 0xFA90, 0xFA90, 0xFA90, 0xFAA0, 0xFAB0][f] | (n if f == 4 else m), 0xF080 | d << 8 | (f if f < 4 else 0) << 4 | m]
     if k == 15: return [0xFB00 | n, R.choice([15, a]) << 12 | d << 8 | m] if R.randrange(2) else [0xFB00 | n, a << 12 | d << 8 | 16 | m]
@@ -82,7 +83,7 @@ def n32():
     if R.randrange(2): regs[n] = MEM; return [0xE880 | R.randrange(2) << 5 | load << 4 | n, l]
     regs[n] = MEM + 60; return [0xE900 | R.randrange(2) << 5 | load << 4 | n, l]
 it = False; recs, codes = [], []
-FP = len(sys.argv) > 4 and sys.argv[4] == 'fpu'
+FP = 'fpu' in sys.argv
 def fval():
     return R.choice([lambda: R.getrandbits(32), lambda: R.choice([0, 0x80000000, 0x7F800000, 0xFF800000, 0x7FC00000, 0xFFC12345, 0x7F812345, 0x3F800000, 0xBF800000, 0x4F000000, 0xCF000000, 0x4F800000, 0x7F7FFFFF, 1, 0x80000001, 0x007FFFFF, 0x3F000000, 0x40200000, 0x477FEFFF, 0x477FF000, 0x33000000, 0x38800000]),
         *[lambda: R.randrange(2) << 31 | R.randrange(118, 140) << 23 | R.getrandbits(R.choice([4, 23])) << (0 if R.randrange(2) else 0)] * 4,
@@ -134,9 +135,11 @@ def sh(*c, **k): return subprocess.run(c, check=True, capture_output=True, text=
 o = f'{W}/okvir'; sh(T + 'gcc', '-c', HERE + '/test/okvir.S', '-o', o + '.o'); sh(T + 'ld', '-Ttext=0x08000000', o + '.o', '-o', o + '.elf'); sh(T + 'objcopy', '-O', 'binary', o + '.elf', o + '.bin')
 sym = {l.split()[2]: int(l.split()[0], 16) for l in sh(T + 'nm', o + '.elf').splitlines() if len(l.split()) == 3}
 img = bytearray(open(o + '.bin', 'rb').read()); assert sym['zapisi'] == 0x08000000 + len(img)
-struct.pack_into('<I', img, sym['kraj'] - 0x08000000, sym['zapisi'] + 136 * N); img += b''.join(recs)
+img += b''.join(recs); K = 400      # rezultata po delu, zbog 96 KB RAM-a
+blocks = [(sym['zapisi'] + 136 * i, sym['zapisi'] + 136 * min(N, i + K), 184 * min(K, N - i)) for i in range(0, N, K)]
+if BOARD and len(img) > 384 << 10: sys.exit('previse proba za fles')
 b, L = f'{W}/slika{seed}', 184 * N; open(b + '.bin', 'wb').write(img)
-print('nas:', sh('java' if 'JAVA' not in os.environ else os.environ['JAVA'], '-cp', HERE + '/out', 'Slika', b + '.bin', b + '.nas', '20000000', str(L)).strip())
+print('nas:', sh('java' if 'JAVA' not in os.environ else os.environ['JAVA'], '-cp', HERE + '/out', 'Skripta', b + '.bin', b + '.nas', *[x for f, e, n in blocks for x in (f'{f:x}', f'{e:x}', str(n))]).strip())
 P = IDE + 'nucleo.simulator_1.1.0'
 open(b + '.repl', 'w').write('''flash: Memory.MappedMemory @ sysbus 0x08000000 { size: 0x400000 }
 ram: Memory.MappedMemory @ sysbus 0x20000000 { size: 0x400000 }
@@ -145,41 +148,49 @@ cpu: CPU.CortexM @ sysbus { cpuType: "cortex-m4"; nvic: nvic }
 ''')
 open(b + '.py', 'w').write(f'''import System
 sb = self.Machine.SystemBus if hasattr(self, "Machine") else monitor.Machine.SystemBus
-d = sb.ReadBytes(0x20000000, {L})
-System.IO.File.WriteAllBytes("{b}.ren", d)
+f = System.IO.FileStream("{b}.ren", System.IO.FileMode.Append)
+d = sb.ReadBytes(0x20000000, sb.ReadDoubleWord(0x20017F10))
+f.Write(d, 0, d.Length); f.Close()
 ''')
+if os.path.exists(b + '.ren'): os.remove(b + '.ren')
 open(b + '.resc', 'w').write(f'''mach create
 machine LoadPlatformDescription @{b}.repl
 sysbus LoadBinary @{b}.bin 0x08000000
 cpu VectorTableOffset 0x08000000
-cpu SP 0x20380000
+cpu SP 0x20017E00
 cpu PC {sym['start']}
-emulation RunFor "00:00:{max(1, N * 200 // 100000000 + 1):02d}"
-cpu PC
+emulation RunFor "00:00:00.001"
+''' + ''.join(f'''sysbus WriteDoubleWord 0x20017F00 {e}
+sysbus WriteDoubleWord 0x20017F10 {n}
+sysbus WriteDoubleWord 0x20017F04 {f}
+emulation RunFor "00:00:00.01"
 include @{b}.py
-quit
-''')
+''' for f, e, n in blocks) + 'quit\n')
 pr = subprocess.run([P + '/renode/renode', '--disable-xwt', '--console', '--plain', '-e', f'include @{b}.resc'], cwd=P, stdin=subprocess.PIPE, capture_output=True, text=True, timeout=50)
 if not os.path.exists(b + '.ren'): print(pr.stdout[-1500:], pr.stderr[-800:]); sys.exit(2)
-x, y = open(b + '.nas', 'rb').read(), open(b + '.ren', 'rb').read(); bad = 0; from collections import Counter; kinds = Counter()
-names = ['APSR'] + [f'r{i}' for i in range(12)] + [f'mem{i}' for i in range(16)] + [f's{i}' for i in range(16)] + ['FPSCR']
-for i in range(N):
-    p, q = (struct.unpack_from('<46I', z, 184 * i) for z in (x, y))
-    p, q = ((z[0] & ~0xF0000,) + z[1:45] + (z[45] & 0xF0000000,) for z in (p, q))     # GE: Renode ga ne prenosi kroz MRS, proverava se preko SEL
-    if p != q:
-        bad += 1; kinds[f'{codes[i][0] & 0xFFF0:04x}'] += 1
-        if bad <= 14:
-            j = [k for k in range(46) if p[k] != q[k]]
-            open(b + '.t', 'wb').write(struct.pack('<10H', *codes[i])); dis = sh(T + 'objdump', '-D', '-b', 'binary', '-marm', '-Mforce-thumb', b + '.t').splitlines()[7:]
-            ds = []
-            for l in dis:
-                f = l.split('\t')
-                if len(f) > 2:
-                    if f[2].startswith('bx'): break
-                    ds.append(' '.join(f[2:]))
-            v = struct.unpack('<10H29I', recs[i])[23 if FP else 10:39 if FP else 23]
-            print(' | '.join(ds), '|| ulaz', ' '.join(f'{z:x}' for z in v), '||', '; '.join(f'{names[k]} nas={p[k]:x} renode={q[k]:x}' for k in j[:4]))
-print(f'seme {seed}: {N} proba, razlika {bad}', dict(kinds.most_common(12)) if bad else '')
-for e in ('bin', 'nas', 'ren', 'repl', 'py', 'resc', 't'):
+out = {'nas': open(b + '.nas', 'rb').read(), 'renode': open(b + '.ren', 'rb').read()}; from collections import Counter
+if BOARD: import ploca; ploca.flash(b + '.bin'); out['ploca'] = ploca.run(blocks, b)
+names = ['APSR'] + [f'r{i}' for i in range(12)] + [f'mem{i}' for i in range(16)] + [f's{i}' for i in range(16)] + ['FPSCR']; total = 0
+def dis(i):
+    open(b + '.t', 'wb').write(struct.pack('<10H', *codes[i])); ds = []
+    for l in sh(T + 'objdump', '-D', '-b', 'binary', '-marm', '-Mforce-thumb', b + '.t').splitlines()[7:]:
+        f = l.split('\t')
+        if len(f) > 2:
+            if f[2].startswith('bx'): break
+            ds.append(' '.join(f[2:]))
+    return ' | '.join(ds)
+for n1, n2 in [('nas', 'renode')] + BOARD * [('nas', 'ploca'), ('renode', 'ploca')]:
+    x, y = out[n1], out[n2]; assert len(x) == len(y) == L, (n1, len(x), n2, len(y)); bad = 0; kinds = Counter()
+    for i in range(N):
+        p, q = (struct.unpack_from('<46I', z, 184 * i) for z in (x, y))
+        if n2 == 'renode' or n1 == 'renode': p, q = ((z[0] & ~0xF0000,) + z[1:45] + (z[45] & 0xF0000000,) for z in (p, q))     # GE i zastavice gresaka Renode ne daje
+        else: p, q = (z[:45] + (z[45] & 0xF0000000,) for z in (p, q))       # zbirne zastavice FPU-a ne racunamo
+        if p == q: continue
+        bad += 1; kinds[dis(i).split()[0] if bad < 60 else 'ostalo'] += 1
+        if bad <= 8 and n1 == 'nas':
+            j = [k for k in range(46) if p[k] != q[k]]; v = struct.unpack('<10H29I', recs[i])[23 if FP else 10:39 if FP else 23]
+            print(dis(i), '|| ulaz', ' '.join(f'{z:x}' for z in v), '||', '; '.join(f'{names[k]} {n1}={p[k]:x} {n2}={q[k]:x}' for k in j[:4]))
+    print(f'seme {seed}: {n1} / {n2}: {N} proba, razlika {bad}', dict(kinds.most_common(12)) if bad else ''); total += bad if n1 == 'nas' else 0
+for e in ('bin', 'nas', 'ren', 'repl', 'py', 'resc', 't', 'go.bin', 'ram.bin'):
     if os.path.exists(f'{b}.{e}'): os.remove(f'{b}.{e}')
-sys.exit(bad > 0)
+sys.exit(total > 0)

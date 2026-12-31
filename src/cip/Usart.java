@@ -14,6 +14,11 @@ public final class Usart extends Device {
 
     Usart(Mcu mcu, int number) { super(mcu); this.number = number; irq = number == 6 ? 71 : 36 + number; apb = number == 2 ? 1 : 2; }
 
+    @Override void reset(long now) {
+        sr = 0xC0; dr = brr = cr1 = cr2 = cr3 = gtpr = 0; shifting = waiting = -1; txDone = idleAt = Long.MAX_VALUE; statusRead = false;
+        line();
+    }
+
     private long bit() { long b = (cr1 & 0x8000) != 0 ? (brr >> 4) * 8 + (brr & 7) : brr; return Math.max(8, b) * mcu.rcc.apb(apb); }
     private long frame() { return bit() * ((cr1 & 0x1000) != 0 ? 11 : 10); }
     int baud() { return (int) Math.round((double) mcu.rcc.hclk() / bit()); }

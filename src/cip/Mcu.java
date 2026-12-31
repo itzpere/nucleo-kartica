@@ -133,6 +133,8 @@ public final class Mcu implements Bus {
     // Za periferije
 
     Timer timer(int n) { return timers[n]; }
+    /** Tajmer je poceo ili prestao da upravlja nekim pinom. */
+    void pins(long now) { for (Gpio g : ports) if (g != null) g.update(now); }
     void unsupported(String what) { notes.add("Simulator ne podržava: " + what); }
 
     void line(int irq, int source, boolean on) {
@@ -140,6 +142,12 @@ public final class Mcu implements Bus {
         if (x == lines[irq]) return;
         cpu.nvic.line(16 + irq, x != 0);
         lines[irq] = x;
+    }
+
+    /** Reset samo jedne periferije, kao u HAL_TIM_Base_DeInit. Bitovi su isti kao za ukljucivanje takta. */
+    void resetDevices(int bus, int bits, long now) {
+        for (Slot s : map.values()) if (s.bus == bus && (bits >> s.bit & 1) != 0) s.device.reset(now);
+        next = 0;
     }
 
     void clockChanged(long now) {

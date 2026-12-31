@@ -12,9 +12,14 @@ final class Gpio extends Device {
 
     Gpio(Mcu mcu, int port) {
         super(mcu); this.port = port;
-        if (port == 0) { moder = 0xA8000000; ospeedr = 0x0C000000; pupdr = 0x64000000; }
-        if (port == 1) { moder = 0x280; ospeedr = 0xC0; pupdr = 0x100; }
+        defaults();
     }
+
+    private void defaults() {               // PA13-15, PB3 i PB4 su posle reseta za debager
+        otyper = odr = lckr = afrl = afrh = 0;
+        moder = port == 0 ? 0xA8000000 : port == 1 ? 0x280 : 0; ospeedr = port == 0 ? 0x0C000000 : port == 1 ? 0xC0 : 0; pupdr = port == 0 ? 0x64000000 : port == 1 ? 0x100 : 0;
+    }
+    @Override void reset(long now) { defaults(); route(now); }
 
     int mode(int pin) { return moder >> 2 * pin & 3; }
     int pull(int pin) { return pupdr >> 2 * pin & 3; }

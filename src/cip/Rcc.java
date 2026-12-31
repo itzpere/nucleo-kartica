@@ -27,8 +27,9 @@ final class Rcc extends Device {
         if (o >> 2 >= reg.length) return;
         if (o == 0x74 && v << 7 < 0) v &= 0x00FFFFFF; else if (o == 0x74) v = v & 0xFFFFFF | reg[o >> 2] & 0xFF000000;
         if (reg[o >> 2] == v) return;
-        reg[o >> 2] = v;
+        int old = reg[o >> 2]; reg[o >> 2] = v;
         mcu.cpu.activity++;
+        if (o == 0x10 || o == 0x20 || o == 0x24) mcu.resetDevices(o + 0x20, ~old & v, now);      // AHB1RSTR, APB1RSTR, APB2RSTR
         if (o <= 8) mcu.clockChanged(now);
     }
 

@@ -12,6 +12,7 @@ final class Timer extends Device {
     private int cr1, cr2, smcr, dier, sr, ccmr1, ccmr2, ccer, psc, arr, rcr, bdtr, dcr;
     private int cnt, pscNow, arrNow, repeat, presc; // pscNow, arrNow: vrednosti koje stvarno vaze (do sledeceg update-a)
     private boolean down;
+    private long held;                              // zapocet otkucaj; ostaje i dok tajmer stoji
     private final int[] ccr = new int[4], ccrNow = new int[4], captures = new int[4];
     private final boolean[] ref = new boolean[4], in = new boolean[4];
     private final long[] high = new long[8];        // taktovi na 1: glavni izlazi, pa komplementarni
@@ -23,6 +24,13 @@ final class Timer extends Device {
         mask = number == 2 || number == 5 ? -1 : 0xFFFF;
         apb = number == 1 || number >= 9 ? 2 : 1;
         arr = arrNow = mask;
+    }
+
+    @Override void reset(long now) {
+        sync(now);
+        cr1 = cr2 = smcr = dier = sr = ccmr1 = ccmr2 = ccer = psc = rcr = bdtr = dcr = cnt = pscNow = repeat = presc = 0; arr = arrNow = mask; down = false; held = 0;
+        java.util.Arrays.fill(ccr, 0); java.util.Arrays.fill(ccrNow, 0); java.util.Arrays.fill(captures, 0); java.util.Arrays.fill(ref, false);
+        lines();
     }
 
     void clock(long now) { sync(now); int p = mcu.rcc.apb(apb); div = p <= 2 ? 1 : p / 2; }
@@ -43,7 +51,7 @@ final class Timer extends Device {
     private boolean preload(int c) { return ((c < 2 ? ccmr1 : ccmr2) >> 8 * (c & 1) & 8) != 0; }
 
     /** Da li kanal upravlja pinom. c je 0-3, a 8-10 su komplementarni. */
-    boolean drives(int c) { return select(c & 3) == 0 && (ccer >> 4 * (c & 3) & 5) != 0 || (c & 3) >= channels; }
+    boolean drives(int c) { return (c & 3) >= channels || enabled(c); }
     private boolean enabled(int c) {
         return (ccer >> 4 * (c & 3) >> (c & 8) / 4 & 1) != 0 && select(c & 3) == 0 && (number != 1 || (bdtr & 0x8000) != 0);
     }
@@ -88,11 +96,13 @@ final class Timer extends Device {
         if (now <= last) return;
         while (runs()) {
             long per = div * (u(pscNow) + 1), n = (now - last) / per;
-            if (n == 0) return;
-            last += count(n, per) * per;
+            if (n == 0) { held = now - last; return; }
+            last += count(n, per) * per; held = 0;
         }
-        for (int c = 0; c < channels; c++) account(c, reference(c) ? now - last : 0, now - last);
-        last = now;
+        if ((cr1 & 1) != 0 && slave() == 0 && arrNow == 0) held = (now - last) % (div * (u(pscNow) + 1));    // ARR = 0 zaustavi brojac, ali ne i preskaler
+        long idle = now - held - last;
+        for (int c = 0; c < channels; c++) account(c, reference(c) ? idle : 0, idle);
+        last += idle;
     }
 
     /** Vrednosti lo..hi (ukljucivo) koje PWM drzi aktivnim. */
@@ -123,15 +133,16 @@ final class Timer extends Device {
                 on = (before ? first : 0) + (reference(c) ? m - first : 0);
             }
             if (per > 0) account(c, on * per, m * per);
-            if (hit) match(c, d);
+            if (hit) { if (center() && x == top) sr |= 2 << c; else match(c, d && !(center() && x == 0)); }     // izmereno na ploci: na vrhu uvek, a dno se racuna kao nagore
         }
         if (!edge) { cnt = (int) (d ? at - m : at + m); return m; }
-        if (center()) { cnt = (int) (d ? 0 : wrap ? 0 : top); if (!wrap) { down = !d; update(); } return m; }
+        if (center()) { cnt = (int) (d ? 0 : wrap ? 0 : top); if (!wrap) { int was = equal(); if (!d) above(top, d); down = !d; update(); if (!d) cnt = arrNow; compare(was); } return m; }
         cnt = d ? arr(d) : 0;
-        for (int c = 0; c < channels; c++) if (select(c) == 0) {
-            if (ccrNow[c] == cnt || !d && u(ccrNow[c]) > top) { match(c, d); if (ccrNow[c] == cnt) { int k = ocMode(c); if (k > 0 && k < 4) ref[c] = k == 1 || k == 3 && !ref[c]; } }
-        }
+        int before = equal();
+        if (!d) above(top, d);
         if (!wrap) update();
+        if (d) above(u(arrNow), d);
+        compare(~before);                   // CCR koji je update tek sad ucitao jos ne vazi za zastavicu
         if (encoder() || per == 0) return m;
         // Cele periode odjednom, kad se u njima nista ne menja
         long period = u(arrNow) + 1, whole = (n - m) / period;
@@ -147,6 +158,21 @@ final class Timer extends Device {
             m += whole * period;
         }
         return m;
+    }
+
+    /** CCR iznad ARR: zastavica se dize pri prelivu. */
+    private void above(long top, boolean d) { for (int c = 0; c < channels; c++) if (select(c) == 0 && u(ccrNow[c]) > top) sr |= 2 << c; }
+
+    /** Kanali kod kojih je CNT == CCR. */
+    private int equal() { int x = 0; for (int c = 0; c < channels; c++) if (ccrNow[c] == cnt) x |= 1 << c; return x; }
+
+    /** Zastavica se dize kad CNT postane jednak CCR-u, pa i kad je to zbog upisa ili reseta brojaca. */
+    private void compare(int was) {
+        int x = equal() & ~was;
+        for (int c = 0; c < channels; c++) if ((x >> c & 1) != 0 && select(c) == 0) {
+            int k = ocMode(c); if (k > 0 && k < 4) ref[c] = k == 1 || k == 3 && !ref[c];
+            match(c, countsDown());
+        }
     }
 
     private int arr(boolean d) { return (cr1 & 2) == 0 && repeat == 0 ? arr : arrNow; }
@@ -209,22 +235,22 @@ final class Timer extends Device {
         for (int k = c & 2; k < (c & 2) + 2 && k < channels; k++) {     // hvatanje: kanal gleda svoj ili susedni ulaz
             if (select(k) != (k == c ? 1 : 2) || (ccer >> 4 * k & 1) == 0 || !edge(k, up)) continue;
             int every = 1 << ((k < 2 ? ccmr1 : ccmr2) >> 8 * (k & 1) >> 2 & 3);
-            if (++captures[k] < every) continue;
-            captures[k] = 0;
+            if (captures[k]++ % every != 0) continue;           // hvata prvu ivicu, pa svaku every-tu
             ccr[k] = ccrNow[k] = cnt;
             if ((sr & 2 << k) != 0) sr |= 0x200 << k;
             sr |= 2 << k;
         }
-        if (c < 2 && encoder() && (cr1 & 1) != 0 && (s == 3 || s == 1 + c)) {
+        if (c < 2 && encoder()) {
             boolean other = in[1 - c] != ((ccer >> 4 * (1 - c) & 2) != 0), rise = up != ((ccer >> 4 * c & 2) != 0);
             down = c == 0 ? rise == other : rise != other;
-            step();
+            if ((cr1 & 1) != 0 && (s == 3 || s == 1 + c)) step();
         } else if (c < 2 && s >= 4) {
             boolean hit = ts == 4 ? c == 0 : ts == 5 + c && edge(c, up);
-            if (s == 5) hit = ts == 5 + c;
+            if (s == 5 && ts != 4) hit = ts == 5 + c;
             if (hit) {
-                if (s == 7) { if ((cr1 & 1) != 0) step(); } else sr |= 0x40;
-                if (s == 4) { cnt = countsDown() ? arr : 0; if ((cr1 & 2) == 0) { latch(); if ((cr1 & 4) == 0) sr |= 1; } }
+                if (s != 5 || (cr1 & 1) != 0) sr |= 0x40;
+                if (s == 7 && (cr1 & 1) != 0) step();
+                if (s == 4) { int was = equal(); restart(now); compare(was); }
                 if (s == 6) cr1 |= 1;
             }
         }
@@ -276,8 +302,10 @@ final class Timer extends Device {
         if (o == 0x10) { if ((sr & ~v) != 0) { sr &= v; mcu.cpu.activity++; } lines(); return; }
         if (o != 0x14 && old == v) return;
         mcu.cpu.activity++;
+        int was = equal();
         switch (o) {
-            case 0x00: cr1 = v & 0x3FF; if (!center() && !encoder()) down = false; if ((v & 0x80) == 0) arrNow = arr; break;
+            case 0x00: if ((v & ~cr1 & 1) != 0 && slave() == 5 && triggerLevel()) sr |= 0x40;
+                cr1 = v & 0x3FF; if (!center() && !encoder()) down = false; if ((v & 0x80) == 0) arrNow = arr; break;
             case 0x04: cr2 = v; break;
             case 0x08:
                 smcr = v;
@@ -286,28 +314,32 @@ final class Timer extends Device {
                 break;
             case 0x0C: dier = v; if ((v & 0x7F00) != 0) mcu.unsupported("TIM" + number + ": DMA"); break;
             case 0x14:
-                if ((v & 1) != 0) {
-                    cnt = countsDown() && !center() ? arr : 0; down = false; presc = 0; repeat = number == 1 ? rcr & 255 : 0; last = now;
-                    if ((cr1 & 2) == 0) { latch(); if ((cr1 & 4) == 0) sr |= 1; }
-                }
+                if ((v & 1) != 0) restart(now);
                 for (int c = 0; c < channels; c++) if ((v & 2 << c) != 0) { if (select(c) != 0) ccr[c] = cnt; sr |= 2 << c; }
                 if ((v & 0x40) != 0) sr |= 0x40;
                 break;
             case 0x18: case 0x1C:
                 for (int c = 0; c < channels; c++) ref[c] = reference(c);      // nov rezim nastavlja od zatecenog nivoa
                 if (o == 0x18) ccmr1 = v; else ccmr2 = v;
-                fresh(); break;
-            case 0x20: ccer = v; break;
+                fresh(); mcu.pins(now); break;
+            case 0x20: ccer = v; for (int c = 0; c < channels; c++) if ((v >> 4 * c & 1) == 0) captures[c] = 0; mcu.pins(now); break;
             case 0x24: cnt = v & mask; break;
             case 0x28: psc = v & 0xFFFF; break;
             case 0x2C: arr = v & mask; if ((cr1 & 0x80) == 0) arrNow = arr; break;
             case 0x30: rcr = v & 255; break;
             case 0x34: case 0x38: case 0x3C: case 0x40: { int c = o - 0x34 >> 2; if (select(c) == 0) { ccr[c] = v & mask; fresh(); } break; }
-            case 0x44: bdtr = v & 0xFFFF; break;
+            case 0x44: bdtr = v & 0xFFFF; mcu.pins(now); break;
             case 0x48: dcr = v; break;
             default:
         }
+        compare(was);
         lines();
+    }
+
+    /** UG, ili reset sa ulaza: brojac i preskaler krecu od pocetka. */
+    private void restart(long now) {
+        cnt = !countsDown() || center() ? 0 : (cr1 & 2) == 0 ? arr : arrNow; down = false; presc = 0; held = 0; repeat = number == 1 ? rcr & 255 : 0; last = now;
+        if ((cr1 & 2) == 0) { latch(); if ((cr1 & 4) == 0) sr |= 1; if ((cr1 & 8) != 0) cr1 &= ~1; }
     }
 
     private void fresh() { for (int c = 0; c < 4; c++) if (!preload(c)) ccrNow[c] = ccr[c]; }

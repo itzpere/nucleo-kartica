@@ -8,6 +8,8 @@ abstract class Device {
     abstract void write(int o, int v, long now);
     /** Kao read, ali bez posledica po stanje. */
     int peek(int o, long now) { return read(o, now); }
+    /** Reset kroz RCC: registri dobijaju pocetne vrednosti. */
+    void reset(long now) { }
     long next() { return Long.MAX_VALUE; }
     void advance(long now) { }
 }
