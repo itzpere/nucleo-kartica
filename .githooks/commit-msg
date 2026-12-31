@@ -1,0 +1,6 @@
+#!/bin/sh
+# Pravilo repoa: jedini autor je vlasnik. Claude ne sme da bude ni autor ni koautor.
+sed -i.bak -e '/^[Cc]o-[Aa]uthored-[Bb]y:.*\([Cc]laude\|anthropic\)/d' -e '/Generated with.*Claude/d' "$1" && rm -f "$1.bak"
+if { git var GIT_AUTHOR_IDENT; git var GIT_COMMITTER_IDENT; } | grep -qi 'claude\|anthropic'; then
+	echo "Claude ne moze da bude autor u ovom repou." >&2; exit 1
+fi

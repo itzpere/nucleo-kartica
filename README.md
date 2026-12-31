@@ -70,3 +70,7 @@ Projekat u folderu sa nasim slovima: CDT ne razume takvu putanju od GDB-a, pa je
 Unutra: `Cpu`, `Nvic`, `Fpu`, `Rcc`, `Gpio`, `Exti`, `Timer`, `Usart`. Periferija bez takta u RCC-u ne radi i upise poruku u `notes()`.
 
 Nema: ADC, DMA, SPI, I2C, watchdog, RTC, upis u flash iz programa, veza tajmer-tajmer, ETR. Program koji ih koristi dobija poruku.
+
+## Pravilo za commit
+
+Jedini autor je vlasnik repoa. Claude i drugi alati ne upisuju se kao autor ni koautor. To cuva `.githooks/commit-msg`; posle kloniranja ga ukljuci sa `git config core.hooksPath .githooks`.
